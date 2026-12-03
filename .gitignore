@@ -1,0 +1,31 @@
+# Large raw & processed geospatial data (archived separately on Zenodo)
+data/
+*.nc
+*.nc4
+*.tif
+*.tiff
+*.npz
+*.h5
+*.hdf
+*.grib
+*.grb
+*.rar
+*.zip
+
+# Generated figures, logs, compiled PDFs & Overleaf bundle
+outputs/figures/
+outputs/logs/
+outputs/*.pdf
+outputs/*.zip
+latex_submission/
+references/
+
+# Python caches & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
