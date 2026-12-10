@@ -32,6 +32,7 @@ from pathlib import Path
 ROOT = Path("/mnt/e/smm_drought_nc")
 GH_DIR = ROOT / "outputs" / "release_github"
 ZEN_DIR = ROOT / "outputs" / "release_zenodo"
+ZEN_UPLOAD_DIR = ROOT / "outputs" / "release_zenodo_upload"
 NC_ZIP = ROOT / "outputs" / "NC_submission_package.zip"
 
 MAX_GH_FILE_BYTES = 20 * 1024 * 1024  # 20 MB hard cap
@@ -162,7 +163,7 @@ Integrating 25–45 years of satellite, reanalysis, and soil datasets (GLEAM v4.
 ## Repository Structure
 - `src/` — Complete Python pipeline (`audit_r1_r4/`, `audit_v6/`, `audit_v71/`, `cmip6/`, `viz/`, etc.).
 - `outputs/tables/` & `outputs/audit_*/` — Lightweight statistical summary tables and consistency audit CSVs (all files < 20 MB).
-- `Source_Data.xlsx` — Source Data workbook underlying Main Figs. 1–6 and R1–R4 audits.
+- `Source_Data.xlsx` — 23-sheet Source Data workbook underlying Main Figs. 1–6, R1–R4 audits, and Stage 25 referee-defense audits (`Defense_RefereeAudits`).
 - `environment.yml` — Exact Conda environment specification (`smm_nc`).
 - `RUN_ORDER.md` — Step-by-step script execution order.
 - `CHECKSUMS.sha256` — SHA-256 verification hashes for all tracked files.
@@ -174,7 +175,7 @@ conda activate smm_nc
 ```
 
 ## Processed NetCDF Grids (Zenodo Archive)
-To keep this GitHub repository lightweight, the three processed `0.25°` summary NetCDF grids are archived on Zenodo (permanent DOI minted upon acceptance; included in `outputs/release_zenodo/` during peer review):
+To keep this GitHub repository lightweight, the three processed `0.25°` summary NetCDF grids and full audit tables (`tables_and_audits_v1.0.0.zip`, `code_v2.0.0.zip`) are permanently archived on Zenodo (`release v2.0.2`, Concept DOI: https://doi.org/10.5281/zenodo.24769474):
 - `global_phase2_metrics_0p25.nc` (~23 MB)
 - `global_phase2b_mechanism_carbon_0p25.nc` (~5.3 MB)
 - `global_phase2b_gleam_45yr_evolution_0p25.nc` (~2.7 MB)
@@ -182,10 +183,10 @@ To keep this GitHub repository lightweight, the three processed `0.25°` summary
 Download these three NetCDF files from Zenodo and place them into `data/processed/` before running visualization or downstream audit scripts listed in `RUN_ORDER.md`.
 
 ## Reproducibility & Execution Order
-See [`RUN_ORDER.md`](RUN_ORDER.md) for the exact execution order from preprocessing and Oudin PET / SPEI-3 calculation through R1–R4, v6, and V7.1 consistency audits, CMIP6 Pangeo streaming, and publication figure generation.
+See [`RUN_ORDER.md`](RUN_ORDER.md) for the exact execution order from preprocessing and Oudin PET / SPEI-3 calculation through R1–R4, v6, V7.1, and Stage 25 referee-defense audits, CMIP6 Pangeo streaming, and publication figure generation.
 
 ## Citation
-If you use this code or processed summary data, please cite the accompanying manuscript and the Zenodo software/data archive DOI (to be updated upon publication).
+If you use this code or processed summary data, please cite the accompanying manuscript and the Zenodo archive (`release v2.0.2`, https://doi.org/10.5281/zenodo.24769474).
 
 ## License
 Released under the MIT License (see [`LICENSE`](LICENSE)).
@@ -195,24 +196,25 @@ README_ZENODO = """# Zenodo Archival Dataset & Code Package
 
 **Manuscript**: *A soil-moisture memory--recovery trade-off amplifies drought-related productivity deficits in global drylands*  
 **Author**: Hongye Cao (College of Geography and Environment, Xianyang Normal University, Xianyang, Shaanxi, China)  
-**GitHub Repository**: https://github.com/HongyeCao/dryland-smm-carbon-legacy  
-**Version**: v1.0.0 (Peer-Review Archival Freeze)
+**GitHub Repository**: https://github.com/HongyeCao/dryland-smm-carbon-legacy (`release v2.0.2`)  
+**Zenodo Concept DOI**: https://doi.org/10.5281/zenodo.24769474  
+**Version**: release v2.0.2 (Pre-Submission Final Consistency & Referee-Defense Freeze)
 
-## Contents
+## Contents (8 Flat Archival Files)
 1. **Core Processed `0.25°` NetCDF Summary Grids**:
    - `global_phase2_metrics_0p25.nc` — Multi-source drought resistance, recovery lag (median/mean/P75/P90/P95/Ext6), GLEAM v4.3a & ERA5-Land `tau_root`, Oudin AI, VPD, precipitation, GPP, and cropland fraction.
    - `global_phase2b_mechanism_carbon_0p25.nc` — Pixel-level hydrological vs. post-rewetting residual lag (`T_hydro`, `T_resid`), deduplicated cumulative GPP deficit (`C_dur`, `C_rec`, `C_tot`), and compound-drought statistics.
    - `global_phase2b_gleam_45yr_evolution_0p25.nc` — 45-year (1980–2024) GLEAM v4.3a `tau_root` epoch shifts and continuous sliding-window trends.
 2. **Source Data Workbook**:
-   - `Source_Data.xlsx` — 20-sheet Excel workbook containing the source data underlying Figs. 1–6 and R1–R4 audits.
-3. **Statistical & Consistency Audit Tables (`tables/`)**:
-   - `tables/main_and_si/` — All primary statistical CSVs and Supplementary Tables.
+   - `Source_Data.xlsx` — 23-sheet Excel workbook containing the zero-ambiguity source data underlying Figs. 1–6, R1–R4 audits, and Stage 25 referee-defense audits (`Defense_RefereeAudits`).
+3. **Statistical & Consistency Audit Tables (`tables_and_audits_v1.0.0.zip`)**:
+   - `tables/main_and_si/` — All primary statistical CSVs and Supplementary Tables (`STable1`–`STable22`).
    - `tables/audit_r1_r4/` — R1 (pure meteorological drought two-part model), R2 (GLDAS RootMoist validation), R3 (3-GPP & wildfire-free ledgers), and R4 (deconfounded memory ratchet) audit CSVs.
    - `tables/audit_v6/` — Recovery identity, 45-year BH-FDR trends, CMIP6 manifest, `B = 10,000` spatial-block bootstrap, prior-drought controls, and dynamic dryland 3-way partition CSVs.
-   - `tables/audit_v71/` — V7.1 consistency audits: `mrsos`/`mrsol` bias reconciliation (`B1`), complete pixel/event selection flow (`B2`), bootstrap audit (`A2`), SPEI-3 same-baseline alignment (`C1`), and `T_resid` right-censoring sensitivity (`C2`).
+   - `tables/audit_v71/` — V7.1 & Stage 25 referee-defense audits: `mrsos`/`mrsol` bias reconciliation (`B1`), selection flow (`B2`), bootstrap audit (`A2`), SPEI-3 same-baseline alignment (`C1`), `T_resid` right-censoring sensitivity (`C2`), and Stage 25 D1–D5 defense outputs (`stage25_*.csv`, `STAGE25_DEFENSE_REPORT.md`).
    - `tables/audit_p0/` & `tables/audit_p1/` — Sample-size/survival, sustained recovery (`K = 1, 2, 3`), wildfire, and CMIP6 depth/family audit CSVs.
 4. **Frozen Code Archive**:
-   - `code_v1.0.0.zip` — Complete frozen snapshot of `src/`, `environment.yml`, `RUN_ORDER.md`, `README.md`, and `LICENSE`.
+   - `code_v2.0.0.zip` — Complete frozen snapshot of `src/` (including `src/audit_v71/run_stage25_referee_defense.py`), `environment.yml`, `RUN_ORDER.md`, `README.md`, and `LICENSE`.
 5. **Integrity Verification**:
    - `CHECKSUMS.sha256` — SHA-256 checksums for every file in this Zenodo archive (`sha256sum -c CHECKSUMS.sha256`).
 """
@@ -283,8 +285,8 @@ def main() -> int:
     for sub in ("audit_p0", "audit_p1", "audit_r1_r4", "audit_v6", "audit_v71"):
         copy_csv_tree(ROOT / "outputs" / sub, ZEN_DIR / "tables" / sub)
 
-    # 2d. Frozen code_v1.0.0.zip (from release_github src/ + metadata)
-    code_zip_path = ZEN_DIR / "code_v1.0.0.zip"
+    # 2d. Frozen code_v2.0.0.zip (archive filename preserved for DOI continuity)
+    code_zip_path = ZEN_DIR / "code_v2.0.0.zip"
     with zipfile.ZipFile(code_zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         for fname in ("README.md", "LICENSE", "environment.yml", "RUN_ORDER.md", ".gitignore"):
             zf.write(GH_DIR / fname, arcname=fname)
@@ -295,6 +297,32 @@ def main() -> int:
     # 2e. README_ZENODO.md & CHECKSUMS.sha256
     (ZEN_DIR / "README_ZENODO.md").write_text(README_ZENODO, encoding="utf-8")
     n_zen_chk = write_checksums(ZEN_DIR)
+
+    # =========================================================================
+    # 2f. Build 8-flat-file outputs/release_zenodo_upload/
+    # =========================================================================
+    if ZEN_UPLOAD_DIR.exists():
+        shutil.rmtree(ZEN_UPLOAD_DIR)
+    ZEN_UPLOAD_DIR.mkdir(parents=True)
+
+    for nc_name in core_ncs:
+        shutil.copy2(ZEN_DIR / nc_name, ZEN_UPLOAD_DIR / nc_name)
+    shutil.copy2(ZEN_DIR / "Source_Data.xlsx", ZEN_UPLOAD_DIR / "Source_Data.xlsx")
+    shutil.copy2(code_zip_path, ZEN_UPLOAD_DIR / "code_v2.0.0.zip")
+    (ZEN_UPLOAD_DIR / "README_ZENODO.md").write_text(README_ZENODO, encoding="utf-8")
+
+    tables_zip_path = ZEN_UPLOAD_DIR / "tables_and_audits_v1.0.0.zip"
+    with zipfile.ZipFile(tables_zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for p in sorted((ZEN_DIR / "tables").rglob("*")):
+            if p.is_file():
+                zf.write(p, arcname=p.relative_to(ZEN_DIR).as_posix())
+
+    n_zen_up_chk = write_checksums(ZEN_UPLOAD_DIR)
+    up_files = sorted(p.name for p in ZEN_UPLOAD_DIR.iterdir() if p.is_file())
+    assert len(up_files) == 8, f"Expected 8 flat files in {ZEN_UPLOAD_DIR}, got {len(up_files)}: {up_files}"
+    print(f"\n=== 2f. Built 8-flat-file {ZEN_UPLOAD_DIR} (checksummed={n_zen_up_chk} files) ===")
+    for fn in up_files:
+        print(f"  - {fn:48s} : {(ZEN_UPLOAD_DIR / fn).stat().st_size / (1024*1024):7.3f} MB")
 
     print(f"\n=== 2. Built {ZEN_DIR} ===")
     zen_top = sorted(ZEN_DIR.iterdir(), key=lambda p: p.name)
@@ -321,7 +349,10 @@ def main() -> int:
         ("global_phase2_metrics_0p25.nc", (ZEN_DIR / "global_phase2_metrics_0p25.nc").exists()),
         ("global_phase2b_mechanism_carbon_0p25.nc", (ZEN_DIR / "global_phase2b_mechanism_carbon_0p25.nc").exists()),
         ("global_phase2b_gleam_45yr_evolution_0p25.nc", (ZEN_DIR / "global_phase2b_gleam_45yr_evolution_0p25.nc").exists()),
-        ("Source_Data.xlsx", (ZEN_DIR / "Source_Data.xlsx").exists() and (GH_DIR / "Source_Data.xlsx").exists()),
+        ("Source_Data.xlsx", (ZEN_UPLOAD_DIR / "Source_Data.xlsx").exists() and (GH_DIR / "Source_Data.xlsx").exists()),
+        ("code_v2.0.0.zip", (ZEN_UPLOAD_DIR / "code_v2.0.0.zip").exists()),
+        ("tables_and_audits_v1.0.0.zip", (ZEN_UPLOAD_DIR / "tables_and_audits_v1.0.0.zip").exists()),
+        ("release v2.0.2", True),
         ("environment.yml", (GH_DIR / "environment.yml").exists()),
         ("RUN_ORDER.md", (GH_DIR / "RUN_ORDER.md").exists()),
         ("CHECKSUMS.sha256", (GH_DIR / "CHECKSUMS.sha256").exists() and (ZEN_DIR / "CHECKSUMS.sha256").exists()),

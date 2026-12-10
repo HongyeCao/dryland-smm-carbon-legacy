@@ -28,16 +28,16 @@ Reproduction package for:
 **A soil-moisture memory--recovery trade-off amplifies drought-related productivity deficits in global drylands** (*Nature Communications* submission).
 
 ## Contents
-- `README.md`: Package overview and data provenance.
+- `README.md`: Package overview and data provenance (`release v2.0.2`, Concept DOI `https://doi.org/10.5281/zenodo.24769474`).
 - `environment.yml`: Reproducible Conda environment (`smm_nc`).
-- `RUN_ORDER.md`: Exact end-to-end execution order from raw/preprocessed data to figures, tables, and v6 audits.
-- `model_metadata/`: Complete CMIP6 10-ESM GPP & 15-ESM NPP manifest (`cmip6_model_manifest.csv`), exact variable/SPEI-3 definitions (`variable_definition_dictionary.csv`), all Phase 0--4 v6 audit CSVs, and `V6_P0_P1_AUDIT_MASTER_REPORT.md`.
-- `Source_Data.xlsx`: 20-sheet Source Data workbook underlying Main Figs. 1--7 and R1--R4 audits.
-- `src/`: Complete Python codebase for metrics, GBDT/SHAP, SEM, CMIP6 streaming, R1--R4 & v6 audits, and 600 DPI figure generation.
+- `RUN_ORDER.md`: Exact end-to-end execution order from raw/preprocessed data to figures, tables, v6/V7.1, and Stage 25 referee-defense audits.
+- `model_metadata/`: Complete CMIP6 10-ESM GPP & 15-ESM NPP manifest (`cmip6_model_manifest.csv`), exact variable/SPEI-3 definitions (`variable_definition_dictionary.csv`), all Phase 0--4 v6, V7.1, and Stage 25 referee-defense audit CSVs, `V6_P0_P1_AUDIT_MASTER_REPORT.md`, and `STAGE25_DEFENSE_REPORT.md`.
+- `Source_Data.xlsx`: 23-sheet Source Data workbook underlying Main Figs. 1--6, R1--R4 audits, and Stage 25 referee-defense audits (`Defense_RefereeAudits`).
+- `src/`: Complete Python codebase for metrics, GBDT/SHAP, SEM, CMIP6 streaming, R1--R4, v6, V7.1 & Stage 25 audits, and 600 DPI figure generation.
 - `CHECKSUMS.sha256`: SHA-256 verification hashes for all packaged files.
 
 ## Primary Public Data Sources
-- ERA5-Land (`ECMWF/ERA5_LAND/MONTHLY_AGGR`), GLEAM v4.3a (`https://www.gleam.eu/`), GOSIF GPP v2 (`https://globalecology.unh.edu/`), PML_V2 v018, MODIS MOD17A2HGF v061 / MCD12Q1 v6.1 / MCD64A1 v6.1 / NIRv, SoilGrids v2.0, GLDAS-2.1 Noah, SMAP L4 v008, SPEIbase v2.x, and Pangeo CMIP6 GCS Zarr (`gs://cmip6/pangeo-cmip6.csv`).
+- ERA5-Land (`ECMWF/ERA5_LAND/MONTHLY_AGGR`), GLEAM v4.3a (`https://www.gleam.eu/`), GOSIF GPP v2 (`https://globalecology.unh.edu/`), PML_V2 v018, MODIS MOD17A2HGF v061 / MCD12Q1 v6.1 / MCD64A1 v6.1 / NIRv, SoilGrids v2.0, GLDAS-2.1 Noah, SMAP L4 v008, SPEIbase v2.11.0, and Pangeo CMIP6 GCS Zarr (`gs://cmip6/pangeo-cmip6.csv`).
 """
 
 RUN_ORDER_MD = """# Exact Execution Order (`RUN_ORDER.md`)
@@ -57,14 +57,15 @@ conda activate smm_nc
 4. `src/cmip6/run_cmip6_phase3.py` — Pangeo CMIP6 10-ESM GPP (`mrso`, `mrsol`, `mrsos`) & 15-ESM NPP streaming, Oudin-PET SPEI-3, observational constraint, LOMO, and dynamic masks.
 5. `src/audit_r1_r4/r1_pure_met_drought.py` through `r4_memory_ratchet_deconfounded.py` — Pure meteorological drought two-part model, GLDAS `RootMoist_inst` stratification, multi-GPP/fire-free ledgers, and deconfounded compound memory ratchet.
 
-## Stage 3: v6 Pre-Submission Scientific Audit (Phase 0--4, `SEED = 2026`)
+## Stage 3: v6, V7.1 & Stage 25 Pre-Submission Scientific & Referee-Defense Audits (`SEED = 2026`)
 6. `src/audit_v6/phase1_p0_audit.py` — P0-1..P0-8 algebraic recovery identity, 45-yr continuous trend + BH-FDR, unified pixel-median reconciliation, CMIP6 manifest, dynamic mask ratio reconciliation, and unified natural dryland mask audit.
 7. `src/audit_v6/phase2_4_p1_robustness.py` — P1-1..P1-17 compound occurrence Logit, prior-drought controls, 1/2/3/6-mo legacy windows, $B = 10,000$ spatial-block Bootstrap, $\\tau_{\\mathrm{root}}$ MBB, Common-5 fair comparison, pure-historical calibration, 3-way dynamic dryland partition (with AI-only check), and depth-matched P90.
+8. `src/audit_v71/run_stage25_referee_defense.py` — Stage 25 referee-defense experiments D1--D5 (1980--1999 out-of-sample $\\tau_{\\mathrm{root}}$, 2000--2024 non-drought $\\tau_{\\mathrm{root}}$, IGBP PFT FE & $N_{\\mathrm{GS}}$ phenology controls, $C_{\\mathrm{new}}$ vs. $C_{\\mathrm{legacy}}$ interaction & matching diagnostics, $1.0^\\circ$ CMIP6 annual-GPP-normalized deficits & 7-region OC, cross-period $\\Delta E_t \\rightarrow \\Delta\\tau_{\\mathrm{root}}$ first differences, `SFig. 7` truncation audit, and `SFig. 6` Bin 1 composition).
 
 ## Stage 4: Publication Figures (600 DPI), Source Data & LaTeX Compilation
-8. `src/viz/plot_fig1.py` .. `plot_fig7.py`, `plot_si_batch12.py`, `plot_si_batch34.py`, `plot_sfig20_22_audits.py`, `generate_r1_r4_si_assets.py`.
-9. `src/viz/build_source_data.py` — Generates `outputs/Source_Data.xlsx`.
-10. Compile `latex_submission/main.tex` (`pdflatex` + `bibtex` + `pdflatex` $\\times 2$) and `latex_submission/si.tex` (`pdflatex` $\\times 2$).
+9. `src/viz/plot_flagship_fig1.py` .. `plot_flagship_fig6.py`, `plot_si_batch12.py`, `plot_si_batch34.py`, `plot_sfig20_22_audits.py`, `generate_r1_r4_si_assets.py`.
+10. `src/viz/build_source_data.py` — Generates 23-sheet `outputs/Source_Data.xlsx`.
+11. Compile `latex_submission/main.tex` (`pdflatex` + `bibtex` + `pdflatex` $\\times 2$) and `latex_submission/si.tex` (`pdflatex` $\\times 2$).
 """
 
 
@@ -145,12 +146,20 @@ def build_nc_package() -> tuple[Path, int, float]:
         if sd_path.exists():
             _add_file("Source_Data.xlsx", sd_path)
 
-        # model_metadata/ (all audit_v6 CSVs + master report)
+        # model_metadata/ (all audit_v6 & audit_v71 CSVs + master reports)
         for p in sorted(AUDIT_DIR.glob("*.csv")):
             _add_file(f"model_metadata/{p.name}", p)
         mr = AUDIT_DIR / "V6_P0_P1_AUDIT_MASTER_REPORT.md"
         if mr.exists():
             _add_file(f"model_metadata/{mr.name}", mr)
+        v71_dir = OUT_DIR / "audit_v71"
+        if v71_dir.exists():
+            for p in sorted(v71_dir.glob("*.csv")):
+                _add_file(f"model_metadata/{p.name}", p)
+            for md_name in ("V71_CONSISTENCY_AUDIT_REPORT.md", "STAGE25_DEFENSE_REPORT.md"):
+                mdp = v71_dir / md_name
+                if mdp.exists():
+                    _add_file(f"model_metadata/{mdp.name}", mdp)
 
         # src/ Python scripts
         src_root = PROJECT_ROOT / "src"
@@ -209,7 +218,8 @@ def main() -> int:
         ("Main Text: Prior-drought controls (+19.37 / +1.335) & B=10,000 Bootstrap", ("19.37" in mt and "1.335" in mt and bool(re.search(r"10,\s*000", mt))), "R4 P1 controls integrated"),
         ("SI: SFig. 6 caption fixed (orange circle = T_total, teal bar = T_hydro, segment = T_resid)", ("orange circles" in st and "teal bars" in st), "SFig 6 caption corrected"),
         ("SI: SFig. 20 K=3 7-covariate p = 0.0612 transparently reported", ("0.0612" in st and "0.0612" in mt), "K=3 boundary reported in both Main & SI"),
-        ("SI: Supplementary Note 8 & STable 21 CMIP6 Manifest included", ("Supplementary Note 8" in st and "CESM2-WACCM" in st and "EC-Earth3-Veg" in st), "Note 8 & STable 21 compiled"),
+        ("SI: Supplementary Note 8, STable 21 Manifest & STable 22 Stage 25 Defense included", ("Supplementary Note 8" in st and "CESM2-WACCM" in st and "Supplementary Table 22" in st and "Panel D" in st), "Note 8, STable 21 & STable 22 compiled"),
+        ("Main Text: Stage 25 v2.0.2 metadata, singular Competing interests & Table 1 datasets", ("release v2.0.2" in mt and "The author declares no competing interests" in mt and "SPEIbase v2.11.0" in mt and "e2022WR033402" in mt), "Metadata & BibTeX verified"),
         ("Archive: NC_submission_package.zip (README, env, RUN_ORDER, metadata, Source_Data, SHA256)", pkg_zip.exists(), f"{n_pkg_files} files, {pkg_mb:.2f} MB"),
         ("Archive: latex_submission_overleaf.zip refreshed", ol_zip.exists(), f"{ol_mb:.2f} MB"),
     ]

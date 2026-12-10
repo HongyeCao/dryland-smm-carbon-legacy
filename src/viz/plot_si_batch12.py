@@ -48,7 +48,85 @@ def save_si_fig(fig: plt.Figure, stem: str) -> None:
     print(f"Saved: {pdf_p.name} & {png_p.name} (300 dpi)")
 
 
+def plot_sfig7_contrast() -> None:
+    """SFig 7: Mild/Short vs Severe/Prolonged Drought Contrast (Resistance, P90 Lag, Deduplicated vs Untruncated Ext6)."""
+    bins_df = pd.read_csv(TABLE_DIR / "global_phase2_gleam_tau_bins_dryland_natural.csv")
+    d5b_p = PROJECT_ROOT / "outputs" / "audit_v71" / "stage25_d5b_sfig7_mild_vs_severe_bins.csv"
+    d5b = pd.read_csv(d5b_p)
+
+    # Also compute exact untruncated mild_rec_p90 bin means from global_phase2_metrics_0p25.nc
+    with nc4.Dataset(DATA_DIR / "global_phase2_metrics_0p25.nc", "r") as ds:
+        ai = np.ma.filled(ds.variables["aridity_index_oudin"][:, :], np.nan).astype(np.float64)
+        gpp = np.ma.filled(ds.variables["mean_annual_gpp"][:, :], np.nan).astype(np.float64)
+        crop = np.ma.filled(ds.variables["crop_pct"][:, :], np.nan).astype(np.float64)
+        tau = np.ma.filled(ds.variables["gleam_root_tau"][:, :], np.nan).astype(np.float64)
+        s_res = np.ma.filled(ds.variables["sev_res_mean"][:, :], np.nan).astype(np.float64)
+        s_rec = np.ma.filled(ds.variables["sev_rec_mean"][:, :], np.nan).astype(np.float64)
+        s_p90 = np.ma.filled(ds.variables["sev_rec_p90"][:, :], np.nan).astype(np.float64)
+        s_ext = np.ma.filled(ds.variables["sev_ext6_frac"][:, :], np.nan).astype(np.float64)
+        m_p90 = np.ma.filled(ds.variables["mild_rec_p90"][:, :], np.nan).astype(np.float64)
+
+    valid = (
+        np.isfinite(ai) & (ai < 0.65) & np.isfinite(gpp) & (gpp >= 150.0)
+        & np.isfinite(crop) & (crop <= 20.0) & np.isfinite(tau) & (tau > 0)
+        & np.isfinite(s_res) & np.isfinite(s_rec) & np.isfinite(s_p90) & np.isfinite(s_ext)
+    )
+    b_idx = pd.qcut(tau[valid], q=6, labels=False, duplicates="drop")
+    mild_p90_untrunc = np.array([float(np.nanmean(m_p90[valid][b_idx == b])) for b in range(6)])
+
+    apply_nc_style()
+    plt.rcParams.update({
+        "font.size": 7.6, "axes.labelsize": 8.0, "axes.titlesize": 8.4,
+        "xtick.labelsize": 7.2, "ytick.labelsize": 7.2, "legend.fontsize": 6.2,
+    })
+    xt = bins_df["tau_mean"].values
+    fig, (ax_a, ax_b, ax_c) = plt.subplots(1, 3, figsize=figsize_mm(80.0), gridspec_kw={"wspace": 0.38})
+
+    # Panel a: Drought resistance
+    ax_a.plot(xt, bins_df["sev_res_mean"], "-o", color=PALETTE["terracotta"], lw=1.6, ms=4.3, label="Severe/prolonged")
+    ax_a.plot(xt, bins_df["mild_res_mean"], "--s", color=PALETTE["teal"], lw=1.4, ms=3.9, label="Mild/short (GPP < −0.5)")
+    ax_a.plot(xt, d5b["mild_res_puremet"], ":^", color=PALETTE["slate_blue"], lw=1.25, ms=3.7, label="Mild/short (all met.)")
+    ax_a.set_xlabel(r"$\tau_{\mathrm{root}}$ (months)")
+    ax_a.set_ylabel("Drought resistance (z-score)")
+    ax_a.set_ylim(-1.44, -0.46)
+    ax_a.legend(loc="center right", frameon=False, fontsize=5.8)
+    style_axes(ax_a)
+    ax_a.set_title("Resistance: severe vs. mild", pad=5)
+    add_panel_label(ax_a, "a", x=-0.22, y=1.06)
+
+    # Panel b: P90 upper-tail recovery lag (untruncated & calendar-month deduplicated/truncated)
+    ax_b.plot(xt, bins_df["sev_rec_p90_mean"], "-o", color=PALETTE["terracotta"], lw=1.6, ms=4.3, label="Severe P90 (full)")
+    ax_b.plot(xt, mild_p90_untrunc, "--s", color=PALETTE["teal"], lw=1.4, ms=3.9, label="Mild P90 (full)")
+    ax_b.plot(xt, d5b["sev_p90_trunc_gs_mo"], "-^", color=PALETTE["burgundy"], lw=1.35, ms=3.8, alpha=0.88, label="Severe P90 (trunc.)")
+    ax_b.plot(xt, d5b["mild_p90_trunc_gs_mo"], ":d", color=PALETTE["slate_blue"], lw=1.25, ms=3.6, alpha=0.90, label="Mild P90 (trunc.)")
+    ax_b.set_xlabel(r"$\tau_{\mathrm{root}}$ (months)")
+    ax_b.set_ylabel("P90 recovery lag (GS months)")
+    ax_b.set_ylim(1.4, 10.8)
+    ax_b.legend(loc="upper left", frameon=False, fontsize=5.6, ncol=1)
+    style_axes(ax_b)
+    ax_b.set_title("Upper-tail P90 recovery lag", pad=5)
+    add_panel_label(ax_b, "b", x=-0.20, y=1.06)
+
+    # Panel c: Ext6 (%) — deduplicated/truncated vs raw untruncated diagnostic
+    ax_c.plot(xt, d5b["sev_ext6_trunc_dedup_pct"], "-o", color=PALETTE["terracotta"], lw=1.6, ms=4.3, label="Severe (trunc. dedup.)")
+    ax_c.plot(xt, d5b["mild_ext6_puremet_trunc_pct"], "-^", color=PALETTE["slate_blue"], lw=1.45, ms=3.9, label="Mild all met. (trunc.)")
+    ax_c.plot(xt, d5b["mild_ext6_trunc_dedup_pct"], "--s", color=PALETTE["teal"], lw=1.3, ms=3.7, label="Mild GPP<−0.5 (trunc.)")
+    ax_c.plot(xt, bins_df["sev_ext6_pct"], ":", color=PALETTE["terracotta"], lw=1.05, alpha=0.62, label="Severe (untrunc.)")
+    ax_c.plot(xt, bins_df["mild_ext6_pct"], ":", color=PALETTE["teal"], lw=1.05, alpha=0.62, label="Mild GPP<−0.5 (untrunc.)")
+    ax_c.set_xlabel(r"$\tau_{\mathrm{root}}$ (months)")
+    ax_c.set_ylabel("Extreme lag fraction (Ext6, %)")
+    ax_c.set_ylim(2.5, 34.5)
+    ax_c.legend(loc="upper left", frameon=False, fontsize=5.4)
+    style_axes(ax_c)
+    ax_c.set_title("Ext6: truncated vs. untruncated", pad=5)
+    add_panel_label(ax_c, "c", x=-0.20, y=1.06)
+    save_si_fig(fig, "SFig7_mild_vs_severe_drought_contrast")
+
+
 def main() -> int:
+    if "--only-sfig7" in sys.argv:
+        plot_sfig7_contrast()
+        return 0
     apply_nc_style()
     cmaps = get_cmaps()
 
@@ -284,27 +362,7 @@ def main() -> int:
     # -------------------------------------------------------------------------
     # SFig 7: Mild/Short vs Severe/Prolonged Drought Contrast
     # -------------------------------------------------------------------------
-    bins_df = pd.read_csv(TABLE_DIR / "global_phase2_gleam_tau_bins_dryland_natural.csv")
-    xt = bins_df["tau_mean"].values
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=figsize_mm(74.0), gridspec_kw={"wspace": 0.32})
-    ax_a.plot(xt, bins_df["sev_res_mean"], "-o", color=PALETTE["terracotta"], lw=1.6, ms=4.5, label="Severe/prolonged")
-    ax_a.plot(xt, bins_df["mild_res_mean"], "--s", color=PALETTE["teal"], lw=1.4, ms=4.0, label="Mild/short")
-    ax_a.set_xlabel(r"$\tau_{\mathrm{root}}$ (months)")
-    ax_a.set_ylabel("Drought resistance (z-score)")
-    ax_a.legend(loc="lower right", frameon=False, fontsize=6.0)
-    style_axes(ax_a)
-    ax_a.set_title("Resistance: severe vs. mild", pad=5)
-    add_panel_label(ax_a, "a", x=-0.20, y=1.06)
-
-    ax_b.plot(xt, bins_df["sev_ext6_pct"], "-o", color=PALETTE["terracotta"], lw=1.6, ms=4.5, label="Severe/prolonged")
-    ax_b.plot(xt, bins_df["mild_ext6_pct"], "--s", color=PALETTE["teal"], lw=1.4, ms=4.0, label="Mild/short")
-    ax_b.set_xlabel(r"$\tau_{\mathrm{root}}$ (months)")
-    ax_b.set_ylabel("Extreme lag fraction (Ext6, %)")
-    ax_b.legend(loc="upper left", frameon=False, fontsize=6.0)
-    style_axes(ax_b)
-    ax_b.set_title("Ext6 risk: severe vs. mild", pad=5)
-    add_panel_label(ax_b, "b", x=-0.20, y=1.06)
-    save_si_fig(fig, "SFig7_mild_vs_severe_drought_contrast")
+    plot_sfig7_contrast()
 
     # -------------------------------------------------------------------------
     # SFig 8: Cross-Scale Verification: Loess Plateau 0.1 deg MVP (stripped Fig 3c!)

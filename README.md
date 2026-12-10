@@ -15,7 +15,7 @@ Integrating 25–45 years of satellite, reanalysis, and soil datasets (GLEAM v4.
 ## Repository Structure
 - `src/` — Complete Python pipeline (`audit_r1_r4/`, `audit_v6/`, `audit_v71/`, `cmip6/`, `viz/`, etc.).
 - `outputs/tables/` & `outputs/audit_*/` — Lightweight statistical summary tables and consistency audit CSVs (all files < 20 MB).
-- `Source_Data.xlsx` — Source Data workbook underlying Main Figs. 1–6 and R1–R4 audits.
+- `Source_Data.xlsx` — 23-sheet Source Data workbook underlying Main Figs. 1–6, R1–R4 audits, and Stage 25 referee-defense audits (`Defense_RefereeAudits`).
 - `environment.yml` — Exact Conda environment specification (`smm_nc`).
 - `RUN_ORDER.md` — Step-by-step script execution order.
 - `CHECKSUMS.sha256` — SHA-256 verification hashes for all tracked files.
@@ -27,7 +27,7 @@ conda activate smm_nc
 ```
 
 ## Processed NetCDF Grids (Zenodo Archive)
-To keep this GitHub repository lightweight, the three processed `0.25°` summary NetCDF grids are archived on Zenodo (permanent DOI minted upon acceptance; included in `outputs/release_zenodo/` during peer review):
+To keep this GitHub repository lightweight, the three processed `0.25°` summary NetCDF grids and full audit tables (`tables_and_audits_v1.0.0.zip`, `code_v2.0.0.zip`) are permanently archived on Zenodo (`release v2.0.2`, Concept DOI: https://doi.org/10.5281/zenodo.24769474):
 - `global_phase2_metrics_0p25.nc` (~23 MB)
 - `global_phase2b_mechanism_carbon_0p25.nc` (~5.3 MB)
 - `global_phase2b_gleam_45yr_evolution_0p25.nc` (~2.7 MB)
@@ -35,10 +35,10 @@ To keep this GitHub repository lightweight, the three processed `0.25°` summary
 Download these three NetCDF files from Zenodo and place them into `data/processed/` before running visualization or downstream audit scripts listed in `RUN_ORDER.md`.
 
 ## Reproducibility & Execution Order
-See [`RUN_ORDER.md`](RUN_ORDER.md) for the exact execution order from preprocessing and Oudin PET / SPEI-3 calculation through R1–R4, v6, and V7.1 consistency audits, CMIP6 Pangeo streaming, and publication figure generation.
+See [`RUN_ORDER.md`](RUN_ORDER.md) for the exact execution order from preprocessing and Oudin PET / SPEI-3 calculation through R1–R4, v6, V7.1, and Stage 25 referee-defense audits, CMIP6 Pangeo streaming, and publication figure generation.
 
 ## Citation
-If you use this code or processed summary data, please cite the accompanying manuscript and the Zenodo software/data archive DOI (to be updated upon publication).
+If you use this code or processed summary data, please cite the accompanying manuscript and the Zenodo archive (`release v2.0.2`, https://doi.org/10.5281/zenodo.24769474).
 
 ## License
 Released under the MIT License (see [`LICENSE`](LICENSE)).
