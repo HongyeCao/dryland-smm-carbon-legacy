@@ -1,0 +1,6 @@
+test_type,tau_upper_bound_mo,n_pixels,metric_1,metric_2,metric_3,b_res,p_res,b_p90,p_p90,b_ext6,p_ext6
+"MBB_TauRoot_Uncertainty (block=12mo, B=500, n=3000)",24.0,3000,median_SE_tau=0.627 mo (IQR=0.411),median_CV=11.3%,mean_HighLow_stability=64.19% (median=98.40%),,,,,,
+NearBoundary_Exclusion (0 < tau <= 24 mo),24.0,36067,excluded_vs_24mo=0 pix,n_clusters=346,5-cov 5x5 deg spatial-cluster OLS,0.009287238583707788,1.9559937132874503e-06,0.27400674685073284,2.053863309198346e-06,0.008618324962710016,6.582644609024033e-06
+NearBoundary_Exclusion (0 < tau <= 22 mo),22.0,36036,excluded_vs_24mo=31 pix,n_clusters=346,5-cov 5x5 deg spatial-cluster OLS,0.009510109028384483,1.2155454382135905e-06,0.27661386335230537,2.107529935332579e-06,0.008739038318093603,4.573041089427895e-06
+NearBoundary_Exclusion (0 < tau <= 20 mo),20.0,35979,excluded_vs_24mo=88 pix,n_clusters=346,5-cov 5x5 deg spatial-cluster OLS,0.009846669143847974,6.518954439960397e-07,0.2788167430161232,1.6024101877493522e-06,0.008785118176378712,2.6801042621353834e-06
+NearBoundary_Exclusion (0 < tau <= 18 mo),18.0,35866,excluded_vs_24mo=201 pix,n_clusters=346,5-cov 5x5 deg spatial-cluster OLS,0.01044206628153566,1.7382247537263916e-07,0.27367622100702416,1.5457166205615632e-06,0.008643413146727508,1.6611367946858751e-06

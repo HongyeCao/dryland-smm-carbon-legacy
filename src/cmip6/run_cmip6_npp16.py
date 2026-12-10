@@ -47,7 +47,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 TABLE_DIR = PROJECT_ROOT / "outputs" / "tables"
 LOG_PATH = PROJECT_ROOT / "outputs" / "logs" / "run_cmip6_npp16.log"
 CACHE_ROOT = Path("/tmp/smm_nc_cache")
-NPP_CACHE_DIR = CACHE_ROOT / "cmip6_3b4_npp16"
+NPP_CACHE_DIR = CACHE_ROOT / "cmip6_3b4_npp16_v2_dedup"
 PANGEO_CSV_CACHE = CACHE_ROOT / "pangeo-cmip6.csv"
 
 # Global dryland NPP ≈ 0.5 * GPP -> 75 g C m-2 yr-1 (and growing-season abs threshold 5.0 g C m-2 mo-1)
@@ -80,7 +80,7 @@ def discover_npp_catalog(logger: logging.Logger) -> pd.DataFrame:
 
     if not PANGEO_CSV_CACHE.exists():
         logger.info("Downloading Pangeo CMIP6 catalog to %s ...", PANGEO_CSV_CACHE)
-        fs = gcsfs.GCSFileSystem(token="anon")
+        fs = gcsfs.GCSFileSystem(token="anon", session_kwargs={"trust_env": True})
         with fs.open("cmip6/pangeo-cmip6.csv", "rb") as src_f, open(PANGEO_CSV_CACHE, "wb") as dst_f:
             dst_f.write(src_f.read())
 
@@ -227,7 +227,7 @@ def main() -> int:
     logger.info("Starting Step 3B-4: 16-Model CMIP6 NPP Independent Expanded Validation (historical + ssp245 + ssp585)")
 
     cat = discover_npp_catalog(logger)
-    fs = gcsfs.GCSFileSystem(token="anon")
+    fs = gcsfs.GCSFileSystem(token="anon", session_kwargs={"trust_env": True})
     all_rows: List[Dict[str, object]] = []
     failed: List[str] = []
 

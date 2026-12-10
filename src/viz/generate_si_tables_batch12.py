@@ -73,9 +73,9 @@ def main() -> int:
     st5 = pd.read_csv(TABLE_DIR / "phase2b1_gleam_aridity_pft_stratification.csv")
     save_si_table(st5, "STable5_gleam_aridity_pft_stratification", "Supplementary Table 5 | GLEAM Aridity × Natural PFT stratification with 2°×2° and 5°×5° cluster SEs")
 
-    # STable 6: Physical Carbon Ledger + Hydro/Bio Decomposition + Compound Ratchet
+    # STable 6: Deduplicated Cumulative GPP Deficit Ledger across SMM Regimes
     c_led = pd.read_csv(TABLE_DIR / "phase2b2_carbon_ledger_pgc.csv")
-    save_si_table(c_led, "STable6_physical_carbon_ledger", "Supplementary Table 6 | Physical carbon sink net ledger across soil moisture memory regimes (2000–2024)")
+    save_si_table(c_led, "STable6_physical_carbon_ledger", "Supplementary Table 6 | Deduplicated cumulative GPP deficit ledger across soil moisture memory regimes (2000–2024)")
     return 0
 
 

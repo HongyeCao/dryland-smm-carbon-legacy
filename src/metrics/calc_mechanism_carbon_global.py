@@ -196,17 +196,17 @@ def main() -> int:
         int(veg_mask_2d.sum()), int(dry_nat_mask_2d.sum()),
     )
 
-    # Pre-allocate 2D output maps
+    # Pre-allocate 2D output maps (strictly deduplicated monthly GPP deficit timeline)
     out_meta = {
         "sev_t_total_mean": ("Mean total active-GS recovery time (severe droughts)", "GS months"),
         "sev_t_hydro_mean": ("Mean hydrological lock-in time (met_end -> gleam_smrz>=0)", "GS months"),
-        "sev_t_bio_mean": ("Mean physiological legacy time max(0, T_total - T_hydro_raw)", "GS months"),
+        "sev_t_bio_mean": ("Mean post-rewetting residual lag T_resid = max(0, T_total - T_hydro_raw)", "GS months"),
         "sev_hydro_share": ("Mean hydrological share of recovery time (where T_total > 0)", "1 (0-1)"),
-        "c_dur_event_mean": ("Mean during-drought physical GPP carbon loss per severe drought", "g C m-2"),
-        "c_rec_event_mean": ("Mean post-drought recovery legacy carbon loss per severe drought", "g C m-2"),
-        "c_legacy_share": ("Mean legacy carbon loss share C_rec / (C_dur + C_rec)", "1 (0-1)"),
-        "c_dur_total_25yr": ("Cumulative 2000-2024 during-drought carbon loss (severe droughts)", "g C m-2"),
-        "c_rec_total_25yr": ("Cumulative 2000-2024 post-drought legacy carbon loss (severe droughts)", "g C m-2"),
+        "c_dur_event_mean": ("Mean during-drought deduplicated physical GPP deficit per severe drought", "g C m-2"),
+        "c_rec_event_mean": ("Mean post-drought recovery deduplicated GPP deficit per severe drought", "g C m-2"),
+        "c_legacy_share": ("Mean post-drought GPP deficit share C_rec / (C_dur + C_rec)", "1 (0-1)"),
+        "c_dur_total_25yr": ("Cumulative 2000-2024 deduplicated during-drought GPP deficit (severe droughts)", "g C m-2"),
+        "c_rec_total_25yr": ("Cumulative 2000-2024 deduplicated post-drought GPP deficit (severe droughts)", "g C m-2"),
         "compound_n_events": ("Count of compound unrecovered severe droughts (memory ratchet)", "count"),
         "isolated_n_events": ("Count of isolated severe droughts", "count"),
         "compound_frac": ("Fraction of severe droughts that are compound unrecovered", "1 (0-1)"),
@@ -300,6 +300,8 @@ def main() -> int:
                 c_dur_l, c_rec_l, c_sh_l = [], [], []
                 n_comp, n_iso = 0, 0
 
+                raw_events: List[Tuple[int, int, int, int, float, float, float, float, float, int]] = []
+
                 prev_gpp_rec_idx = -1
                 prev_smrz_rec_idx = -1
                 has_prev_severe = False
@@ -338,12 +340,6 @@ def main() -> int:
                         if has_prev_severe:
                             if (t_start <= prev_gpp_rec_idx) or (has_smrz and t_start <= prev_smrz_rec_idx):
                                 is_compound = 1
-                            elif (t_start - 1 >= 0) and (
-                                (np.isfinite(gz[t_start - 1]) and gz[t_start - 1] < 0.0)
-                                or (has_smrz and np.isfinite(sz[t_start - 1]) and sz[t_start - 1] < 0.0)
-                            ) and (t_start - prev_gpp_rec_idx <= 6):
-                                # Already recovered just before or still negative on onset boundary
-                                pass
 
                         # Meteorological drought end
                         met_end = -1
@@ -417,15 +413,40 @@ def main() -> int:
                             t_bio = np.nan
                             smrz_rec_idx = -1
 
-                        # 3. Physical carbon loss integration (g C m-2, positive = deficit)
-                        gp_dur = gp[t_start:c_dur_end]
-                        c_dur = float(np.nansum(np.maximum(-gp_dur, 0.0))) if gp_dur.size > 0 else 0.0
+                        raw_events.append(
+                            (t_start, met_end, c_dur_end, c_rec_end, min_gpp, t_tot, t_hyd_eff, t_bio, t_hyd_raw, is_compound)
+                        )
 
-                        if met_end >= 0 and c_rec_end > met_end:
-                            gp_rec = gp[met_end:c_rec_end]
-                            c_rec = float(np.nansum(np.maximum(-gp_rec, 0.0))) if gp_rec.size > 0 else 0.0
+                        has_prev_severe = True
+                        prev_gpp_rec_idx = gpp_rec_idx
+                        prev_smrz_rec_idx = smrz_rec_idx
+                    else:
+                        t += 1
+
+                # 3. Strictly deduplicated physical GPP deficit integration on unique monthly timeline
+                #    (in-drought precedes post-drought recovery; event k truncated at next_start - 1)
+                if raw_events:
+                    neg_gp = np.where(np.isfinite(gp), np.maximum(-gp.astype(np.float64), 0.0), 0.0)
+                    phase_timeline = np.zeros(n_t, dtype=np.int8)
+                    n_ev_pix = len(raw_events)
+                    for ev_i, (t_start, met_end, c_dur_end, c_rec_end, min_gpp, t_tot, t_hyd_eff, t_bio, t_hyd_raw, is_compound) in enumerate(raw_events):
+                        next_start = raw_events[ev_i + 1][0] if (ev_i + 1 < n_ev_pix) else n_t
+                        c_dur_end_d = min(c_dur_end, next_start)
+                        c_dur = float(neg_gp[t_start:c_dur_end_d].sum()) if c_dur_end_d > t_start else 0.0
+
+                        if met_end >= 0 and met_end < next_start and c_rec_end > met_end:
+                            c_rec_end_d = min(c_rec_end, next_start)
+                            c_rec = float(neg_gp[met_end:c_rec_end_d].sum()) if c_rec_end_d > met_end else 0.0
                         else:
+                            c_rec_end_d = met_end if met_end >= 0 else n_t
                             c_rec = 0.0
+
+                        if c_dur_end_d > t_start:
+                            assert np.all(phase_timeline[t_start:c_dur_end_d] == 0), "Overlap in dedup dur!"
+                            phase_timeline[t_start:c_dur_end_d] = 1
+                        if met_end >= 0 and met_end < next_start and c_rec_end_d > met_end:
+                            assert np.all(phase_timeline[met_end:c_rec_end_d] == 0), "Overlap in dedup rec!"
+                            phase_timeline[met_end:c_rec_end_d] = 2
 
                         c_tot = c_dur + c_rec
                         c_sh = (c_rec / c_tot) if c_tot > 1e-6 else np.nan
@@ -450,12 +471,6 @@ def main() -> int:
                             ev_records.append(
                                 (gtau_val, area_val, min_gpp, t_tot, t_hyd_eff, t_bio, c_dur, c_rec, t_hyd_raw, is_compound)
                             )
-
-                        has_prev_severe = True
-                        prev_gpp_rec_idx = gpp_rec_idx
-                        prev_smrz_rec_idx = smrz_rec_idx
-                    else:
-                        t += 1
 
                 n_all = n_comp + n_iso
                 if n_all > 0:

@@ -61,7 +61,7 @@ ALIGNED_NC = PROJECT_ROOT / "data" / "processed" / "global_phase2_aligned_0p25.n
 TABLE_DIR = PROJECT_ROOT / "outputs" / "tables"
 LOG_PATH = PROJECT_ROOT / "outputs" / "logs" / "export_cmip6_spatial_and_robustness.log"
 SPATIAL_NC_OUT = PROJECT_ROOT / "data" / "processed" / "phase3b3_cmip6_spatial_mme_1p0.nc"
-CACHE_DIR = Path("/tmp/smm_nc_cache/cmip6_3b3_spatial")
+CACHE_DIR = Path("/tmp/smm_nc_cache/cmip6_3b3_spatial_v2_dedup")
 
 # 100% IDENTICAL 6-region definitions to Step 3B-2 (calc_regional_and_sensitivity.py)
 REGIONS: List[Tuple[str, float, float, float, float]] = [
@@ -182,6 +182,7 @@ def evaluate_window_spatial_2d(
         in_dr = np.isfinite(s) & (s < DROUGHT_SPEI_THRESH)
 
         p_rec, p_hyd, p_bio, p_cmp = [], [], [], []
+        raw_events: List[Tuple[int, int, int, int, float, float, float, int]] = []
         c_dur_sum = 0.0
         c_rec_sum = 0.0
         prev_gpp_rec_idx = -1
@@ -275,13 +276,35 @@ def evaluate_window_spatial_2d(
                 t_hyd = min(t_hyd_raw, t_tot)
                 t_bio = max(0.0, t_tot - t_hyd_raw)
 
-                gp_dur = gp[t_start:c_dur_end]
-                c_dur = float(np.nansum(np.maximum(-gp_dur, 0.0))) if gp_dur.size > 0 else 0.0
-                if met_end >= 0 and c_rec_end > met_end:
-                    gp_rec = gp[met_end:c_rec_end]
-                    c_rec = float(np.nansum(np.maximum(-gp_rec, 0.0))) if gp_rec.size > 0 else 0.0
+                raw_events.append((t_start, met_end, c_dur_end, c_rec_end, t_tot, t_hyd, t_bio, is_comp))
+                has_prev = True
+                prev_gpp_rec_idx = gpp_rec_idx
+                prev_sm_rec_idx = sm_rec_idx
+            else:
+                t += 1
+
+        if raw_events:
+            neg_gp = np.where(np.isfinite(gp), np.maximum(-gp.astype(np.float64), 0.0), 0.0)
+            phase_timeline = np.zeros(n_t, dtype=np.int8)
+            n_ev_pix = len(raw_events)
+            for ev_i, (t_start, met_end, c_dur_end, c_rec_end, t_tot, t_hyd, t_bio, is_comp) in enumerate(raw_events):
+                next_start = raw_events[ev_i + 1][0] if (ev_i + 1 < n_ev_pix) else n_t
+                c_dur_end_d = min(c_dur_end, next_start)
+                c_dur = float(neg_gp[t_start:c_dur_end_d].sum()) if c_dur_end_d > t_start else 0.0
+
+                if met_end >= 0 and met_end < next_start and c_rec_end > met_end:
+                    c_rec_end_d = min(c_rec_end, next_start)
+                    c_rec = float(neg_gp[met_end:c_rec_end_d].sum()) if c_rec_end_d > met_end else 0.0
                 else:
+                    c_rec_end_d = met_end if met_end >= 0 else n_t
                     c_rec = 0.0
+
+                if c_dur_end_d > t_start:
+                    assert np.all(phase_timeline[t_start:c_dur_end_d] == 0), "Overlap in dedup dur!"
+                    phase_timeline[t_start:c_dur_end_d] = 1
+                if met_end >= 0 and met_end < next_start and c_rec_end_d > met_end:
+                    assert np.all(phase_timeline[met_end:c_rec_end_d] == 0), "Overlap in dedup rec!"
+                    phase_timeline[met_end:c_rec_end_d] = 2
 
                 p_rec.append(t_tot)
                 p_hyd.append(t_hyd)
@@ -289,12 +312,6 @@ def evaluate_window_spatial_2d(
                 p_cmp.append(is_comp)
                 c_dur_sum += c_dur
                 c_rec_sum += c_rec
-
-                has_prev = True
-                prev_gpp_rec_idx = gpp_rec_idx
-                prev_sm_rec_idx = sm_rec_idx
-            else:
-                t += 1
 
         if p_rec:
             out_thyd[r, c] = np.float32(np.mean(p_hyd))
@@ -886,7 +903,7 @@ def main() -> int:
 
     # 3. Stream all 10 CMIP6 models for spatial maps + dynamic dryland mask
     cat = pd.read_csv(TABLE_DIR / "cmip6_phase3_model_catalog_expanded.csv")
-    fs = gcsfs.GCSFileSystem(token="anon")
+    fs = gcsfs.GCSFileSystem(token="anon", session_kwargs={"trust_env": True})
     model_sp: Dict[str, Dict[str, np.ndarray]] = {}
     dyn_all: List[Dict[str, object]] = []
     for _, row in cat.iterrows():

@@ -1,0 +1,9 @@
+variable,source_code_or_file,exact_definition,units,scope
+SPEI-3 (Obs 0.25 deg),global_phase2_aligned_0p25.nc,"SPEIbase v2.x (spei03.nc, log-logistic 3-month water balance at 0.5 deg bilinearly resampled to 0.25 deg)",z-score,Observational 0.25 deg analyses
+SPEI-3 (CMIP6 & 1.0 deg OBS),src/cmip6/run_cmip6_phase3.py:compute_spei3_oudin,"3-month rolling sum of (P - PET_oudin), standardized per calendar month as Gaussian z-score (wb3 - mu_base)/sd_base against 1985-2014 baseline (2000-2024 for 1.0 deg OBS)",z-score,CMIP6 1.0 deg & paired 1.0 deg OBS
+tau_root,src/metrics/calc_smm_global.py,"e-folding memory tau = -1/ln(r1) from lag-1 autocorrelation of linearly detrended, calendar-month deseasonalized GLEAM v4.3a SMrz (0 < r1 < 1, p < 0.05; primary domain 0 < tau <= 24 mo)",months,Primary memory metric
+T_total,src/metrics/calc_mechanism_carbon_global.py,"Active growing-season months from meteorological drought termination (t_end_met: first month SPEI-3 >= -0.5) until GPP z-score >= 0.0 SD, right-censored at 24 GS mo",active GS months,Total vegetation recovery lag
+T_hydro_raw,src/metrics/calc_mechanism_carbon_global.py,"Active GS months from t_end_met until root-zone SM z-score >= 0.0 SD, right-censored at 24 GS mo (can exceed T_total when deep SM lags GPP)",active GS months,Uncapped hydrological recovery
+T_hydro,src/metrics/calc_mechanism_carbon_global.py,"min(T_hydro_raw, T_total) strictly per event",active GS months,Hydrological lock-in share of T_total
+T_resid,src/metrics/calc_mechanism_carbon_global.py,"max(0, T_total - T_hydro_raw) strictly per event; satisfies T_total == T_hydro + T_resid identically",active GS months,Post-rewetting residual lag
+"C_dur, C_rec, C_tot",src/audit/audit_stage1_carbon_dedup.py,"Calendar-month deduplicated sum of max(-Delta_GPP_phys, 0) during [t_start, min(t_end_met, next_t0)) and [min(t_end_met, next_t0), min(t_rec_GPP, next_t0))",g C m-2 or Pg C,Gross photosynthetic deficit ledger

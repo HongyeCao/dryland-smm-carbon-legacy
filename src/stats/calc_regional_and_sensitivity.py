@@ -307,6 +307,9 @@ def main() -> int:
             b_res, p_res, b_p90, p_p90, c_tot_pg, leg_pct, dt_wmean, area_sig_inc,
         )
     pd.DataFrame(reg_rows).to_csv(TABLE_DIR / "phase3b2_regional_obs_summary.csv", index=False)
+    if "--part-a-only" in sys.argv:
+        logger.info("Part A only requested; updated phase3b2_regional_obs_summary.csv cleanly.")
+        return 0
 
     # =========================================================================
     # PART B: Multi-Dimensional Sensitivity Matrix (5x5 deg Spatial-Cluster SEs)

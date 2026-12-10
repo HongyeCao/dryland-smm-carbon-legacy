@@ -42,24 +42,24 @@ STATS_JSON = Path("/tmp/smm_nc_cache/cmip6_mrsos_control/mrsos_control_summary_s
 def main() -> int:
     apply_nc_style()
     df = pd.read_csv(STABLE13_CSV)
-    with open(STATS_JSON, "r", encoding="utf-8") as fh:
-        st = json.load(fh)
 
     esm = df[~df["Model"].str.startswith(("CMIP6 MME", "OBS"))].copy()
-    esm = esm.sort_values("T_bio_mrsos_mo", ascending=True).reset_index(drop=True)
+    esm = esm.sort_values("T_resid_mrsos_mo", ascending=True).reset_index(drop=True)
 
-    obs_gleam_tbio = float(st["obs_gleam_t_bio"])
-    obs_swvl1_tbio = float(st["obs_swvl1_t_bio"])
-    mme_mrso_med = float(st["mme_mrso_t_bio_med"])
-    mme_mrsos_med = float(st["mme_mrsos_t_bio_med"])
-    mme_mrso_bias = float(st["mme_mrso_t_bio_bias_pct"])
-    mme_mrsos_bias = float(st["mme_mrsos_t_bio_bias_pct"])
-    n_under_mrsos = int(st["n_under_mrsos"])
-    n_under_mrso = int(st["n_under_mrso"])
+    obs_row = df[df["Model"] == "OBS 1.0 deg (All Dryland)"].iloc[0]
+    mme_row = df[df["Model"] == "CMIP6 MME Median"].iloc[0]
+    obs_gleam_tbio = float(obs_row["T_resid_mrso_mo"])
+    obs_swvl1_tbio = float(obs_row["T_resid_mrsos_mo"])
+    mme_mrso_med = float(mme_row["T_resid_mrso_mo"])
+    mme_mrsos_med = float(mme_row["T_resid_mrsos_mo"])
+    mme_mrso_bias = float(mme_row["T_resid_Bias_mrso_pct"])
+    mme_mrsos_bias = float(mme_row["T_resid_Bias_mrsos_pct"])
+    n_under_mrsos = int((esm["Underestimates_T_resid_mrsos"] == "Yes").sum())
+    n_under_mrso = int((esm["T_resid_Bias_mrso_pct"] < 0).sum())
 
     # Correlation of T_bio bias (%) across 10 ESMs (identical to T_bio correlation up to affine scaling)
-    r_val, p_r = stats.pearsonr(esm["T_bio_Bias_mrso_pct"], esm["T_bio_Bias_mrsos_pct"])
-    rho_val, p_rho = stats.spearmanr(esm["T_bio_Bias_mrso_pct"], esm["T_bio_Bias_mrsos_pct"])
+    r_val, p_r = stats.pearsonr(esm["T_resid_Bias_mrso_pct"], esm["T_resid_Bias_mrsos_pct"])
+    rho_val, p_rho = stats.spearmanr(esm["T_resid_Bias_mrso_pct"], esm["T_resid_Bias_mrsos_pct"])
 
     fig = plt.figure(figsize=figsize_mm(88, 180))
     gs = gridspec.GridSpec(1, 2, figure=fig, width_ratios=[1.22, 1.0], wspace=0.30, left=0.14, right=0.98, top=0.81, bottom=0.14)
@@ -75,8 +75,8 @@ def main() -> int:
     # Add a small visual gap before MME Median at the top
     y_pos[-1] += 0.35
 
-    mrso_vals = list(esm["T_bio_mrso_mo"]) + [mme_mrso_med]
-    mrsos_vals = list(esm["T_bio_mrsos_mo"]) + [mme_mrsos_med]
+    mrso_vals = list(esm["T_resid_mrso_mo"]) + [mme_mrso_med]
+    mrsos_vals = list(esm["T_resid_mrsos_mo"]) + [mme_mrsos_med]
 
     bar_h = 0.35
     ax_a.barh(
@@ -149,7 +149,7 @@ def main() -> int:
     ax_a.set_ylim(-0.65, y_pos[-1] + 0.72)
     xmax_a = max(obs_swvl1_tbio * 1.24, max(mrsos_vals) * 1.15)
     ax_a.set_xlim(0.0, xmax_a)
-    ax_a.set_xlabel(r"Physiological recovery legacy, $T_{\mathrm{bio}}$ (GS months)")
+    ax_a.set_xlabel(r"Post-rewetting residual lag, $T_{\mathrm{resid}}$ (GS months)")
     ax_a.legend(
         loc="lower right",
         frameon=True,
@@ -167,8 +167,8 @@ def main() -> int:
     ax_b = fig.add_subplot(gs[0, 1])
     style_axes(ax_b, grid_axis="both")
 
-    x_b = esm["T_bio_Bias_mrso_pct"].values
-    y_b = esm["T_bio_Bias_mrsos_pct"].values
+    x_b = esm["T_resid_Bias_mrso_pct"].values
+    y_b = esm["T_resid_Bias_mrsos_pct"].values
 
     lo_lim = min(float(x_b.min()), float(y_b.min()), -100.0) - 5.0
     lo_lim = max(-105.0, np.floor(lo_lim / 10.0) * 10.0)
@@ -264,8 +264,8 @@ def main() -> int:
 
     ax_b.set_xlim(lo_lim, hi_lim)
     ax_b.set_ylim(lo_lim, hi_lim)
-    ax_b.set_xlabel(r"Total-column $\mathit{mrso}$ $T_{\mathrm{bio}}$ bias (% vs. GLEAM)")
-    ax_b.set_ylabel(r"Unified 0–10 cm $\mathit{mrsos}$ $T_{\mathrm{bio}}$ bias (% vs. ERA5)")
+    ax_b.set_xlabel(r"Total-column $\mathit{mrso}$ $T_{\mathrm{resid}}$ bias (% vs. GLEAM)")
+    ax_b.set_ylabel(r"Unified 0–10 cm $\mathit{mrsos}$ $T_{\mathrm{resid}}$ bias (% vs. ERA5)")
     ax_b.legend(
         loc="lower right",
         frameon=True,

@@ -44,8 +44,8 @@ ALIGNED_NC = PROJECT_ROOT / "data" / "processed" / "global_phase2_aligned_0p25.n
 TABLE_DIR = PROJECT_ROOT / "outputs" / "tables"
 LOG_DIR = PROJECT_ROOT / "outputs" / "logs"
 CACHE_ROOT = Path("/tmp/smm_nc_cache")
-CMIP6_CACHE_DIR = CACHE_ROOT / "cmip6_phase3_v2"
-OBS_1P0_CACHE = CMIP6_CACHE_DIR / "obs_1p0_benchmark_v2.json"
+CMIP6_CACHE_DIR = CACHE_ROOT / "cmip6_phase3_v3_dedup"
+OBS_1P0_CACHE = CMIP6_CACHE_DIR / "obs_1p0_benchmark_v3_dedup.json"
 
 PANGEO_CATALOG_URL = "https://storage.googleapis.com/cmip6/pangeo-cmip6.csv"
 
@@ -290,6 +290,7 @@ def evaluate_window_metrics(
         in_dr = np.isfinite(s) & (s < DROUGHT_SPEI_THRESH)
 
         p_res_l, p_rec_l = [], []
+        raw_events: List[Tuple[int, int, int, int, float, float, float, float, int]] = []
         prev_gpp_rec_idx = -1
         prev_sm_rec_idx = -1
         has_prev = False
@@ -381,22 +382,40 @@ def evaluate_window_metrics(
                 t_hyd = min(t_hyd_raw, t_tot)
                 t_bio = max(0.0, t_tot - t_hyd_raw)
 
-                gp_dur = gp[t_start:c_dur_end]
-                c_dur = float(np.nansum(np.maximum(-gp_dur, 0.0))) if gp_dur.size > 0 else 0.0
-                if met_end >= 0 and c_rec_end > met_end:
-                    gp_rec = gp[met_end:c_rec_end]
-                    c_rec = float(np.nansum(np.maximum(-gp_rec, 0.0))) if gp_rec.size > 0 else 0.0
-                else:
-                    c_rec = 0.0
-
-                p_res_l.append(min_gpp)
-                p_rec_l.append(t_tot)
-                ev_rows.append((tv, float(areas[i]), min_gpp, t_tot, t_hyd, t_bio, c_dur, c_rec, is_comp))
+                raw_events.append((t_start, met_end, c_dur_end, c_rec_end, min_gpp, t_tot, t_hyd, t_bio, is_comp))
                 has_prev = True
                 prev_gpp_rec_idx = gpp_rec_idx
                 prev_sm_rec_idx = sm_rec_idx
             else:
                 t += 1
+
+        # Strictly deduplicated monthly GPP deficit integration (in-drought precedes recovery)
+        if raw_events:
+            neg_gp = np.where(np.isfinite(gp), np.maximum(-gp.astype(np.float64), 0.0), 0.0)
+            phase_timeline = np.zeros(n_t, dtype=np.int8)
+            n_ev_pix = len(raw_events)
+            for ev_i, (t_start, met_end, c_dur_end, c_rec_end, min_gpp, t_tot, t_hyd, t_bio, is_comp) in enumerate(raw_events):
+                next_start = raw_events[ev_i + 1][0] if (ev_i + 1 < n_ev_pix) else n_t
+                c_dur_end_d = min(c_dur_end, next_start)
+                c_dur = float(neg_gp[t_start:c_dur_end_d].sum()) if c_dur_end_d > t_start else 0.0
+
+                if met_end >= 0 and met_end < next_start and c_rec_end > met_end:
+                    c_rec_end_d = min(c_rec_end, next_start)
+                    c_rec = float(neg_gp[met_end:c_rec_end_d].sum()) if c_rec_end_d > met_end else 0.0
+                else:
+                    c_rec_end_d = met_end if met_end >= 0 else n_t
+                    c_rec = 0.0
+
+                if c_dur_end_d > t_start:
+                    assert np.all(phase_timeline[t_start:c_dur_end_d] == 0), "Overlap in dedup dur!"
+                    phase_timeline[t_start:c_dur_end_d] = 1
+                if met_end >= 0 and met_end < next_start and c_rec_end_d > met_end:
+                    assert np.all(phase_timeline[met_end:c_rec_end_d] == 0), "Overlap in dedup rec!"
+                    phase_timeline[met_end:c_rec_end_d] = 2
+
+                p_res_l.append(min_gpp)
+                p_rec_l.append(t_tot)
+                ev_rows.append((tv, float(areas[i]), min_gpp, t_tot, t_hyd, t_bio, c_dur, c_rec, is_comp))
 
         if p_res_l:
             pix_res[i] = float(np.mean(p_res_l))
@@ -884,7 +903,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     else:
         cat_run = cat.head(1).copy()
 
-    fs = gcsfs.GCSFileSystem(token="anon")
+    fs = gcsfs.GCSFileSystem(token="anon", session_kwargs={"trust_env": True})
     all_rows: List[Dict[str, object]] = [
         {"source_id": "OBS_GLEAM_GOSIF", "member_id": "all_dryland", "has_ssp245": True, "scenario": "obs", "period": "2000-2024", **obs_all},
         {"source_id": "OBS_GLEAM_GOSIF", "member_id": "nat_dryland", "has_ssp245": True, "scenario": "obs", "period": "2000-2024", **obs_nat},

@@ -1,146 +1,188 @@
 #!/usr/bin/env python3
 """
-Figure 3 (1x2 layout, 0 bar charts, diversified NC visual grammar):
-  a: GLEAM AI x PFT risk matrix (#F2F2F2 for n < 100).
-  b: 2D Multivariate Bubble Quadrant Plot (x = Legacy carbon share %, y = P90 sensitivity b_P90,
-     bubble area proportional to 2000-2024 C_tot Pg C; warm-rose upper-right hotspot quadrant
-     highlighting Australia).
+Figure 3 (Stage 10 Nature Communications Refactor):
+  a: Compact rectangular PlateCarree (-58S to 65N) global hotspot map + 5 uniform thick
+     black solid boxes (c-g).
+  b: Compact horizontal violin-boxplots of regional P90 lag with GPP deficit annotations.
+  c-g: Five equal-height local 0.25 deg zoom-in insets with width_ratios dynamically
+       proportional to each window's true geographic aspect ratio (dlon * cos(lat) / dlat),
+       tightened C. & E. Asia crop focusing on the Loess Plateau–semi-arid belt, uniform
+       solid black borders, and bottom-right 100 km scalebars.
 """
 
 from __future__ import annotations
 
+import shutil
+import sys
+from pathlib import Path
+
+import cartopy.crs as ccrs
+import cartopy.feature as cfeature
 import matplotlib.gridspec as gridspec
+import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
+from matplotlib.colors import BoundaryNorm
+import netCDF4 as nc4
 import numpy as np
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from style_nc import (
-    PALETTE,
+    DATA_DIR,
+    PROJECT_ROOT,
     TABLE_DIR,
     add_panel_label,
     apply_nc_style,
     figsize_mm,
     get_cmaps,
     save_nc_figure,
+    setup_rect_map,
     style_axes,
 )
+
+
+def _add_100km_scalebar(ax: plt.Axes, lon0: float, lon1: float, lat0: float, lat1: float) -> None:
+    """Draw a uniform 100 km scalebar in bottom-right corner of a PlateCarree inset."""
+    mid_lat = 0.5 * (lat0 + lat1)
+    deg_100km = 100.0 / (111.32 * max(np.cos(np.deg2rad(mid_lat)), 0.2))
+    x_end = lon1 - 0.06 * (lon1 - lon0)
+    x_start = x_end - deg_100km
+    y_bar = lat0 + 0.09 * (lat1 - lat0)
+    ax.plot([x_start, x_end], [y_bar, y_bar], color="#111111", lw=1.8, transform=ccrs.PlateCarree(), zorder=12)
+    ax.text(
+        0.5 * (x_start + x_end), y_bar + 0.04 * (lat1 - lat0), "100 km",
+        ha="center", va="bottom", fontsize=6.4, fontweight="bold", color="#111111",
+        transform=ccrs.PlateCarree(), zorder=12,
+        bbox=dict(boxstyle="round,pad=0.10", fc="white", ec="none", alpha=0.88),
+    )
 
 
 def main() -> int:
     apply_nc_style()
     cmaps = get_cmaps()
+    reg_df = pd.read_csv(TABLE_DIR / "phase3b2_regional_obs_summary.csv").set_index("region")
 
-    strat = pd.read_csv(TABLE_DIR / "phase2b1_gleam_aridity_pft_stratification.csv")
-    axp = strat[strat["stratum_type"] == "Aridity_x_PFT"].copy()
-    reg = pd.read_csv(TABLE_DIR / "phase3b2_regional_obs_summary.csv")
+    with nc4.Dataset(DATA_DIR / "global_phase2_metrics_0p25.nc", "r") as ds:
+        lat = np.asarray(ds.variables["lat"][:], dtype=np.float64)
+        lon = np.asarray(ds.variables["lon"][:], dtype=np.float64)
+        ai = np.ma.filled(ds.variables["aridity_index_oudin"][:, :], np.nan).astype(np.float32)
+        gpp = np.ma.filled(ds.variables["mean_annual_gpp"][:, :], np.nan).astype(np.float32)
+        crop = np.ma.filled(ds.variables["crop_pct"][:, :], np.nan).astype(np.float32)
+        p90 = np.ma.filled(ds.variables["sev_rec_p90"][:, :], np.nan).astype(np.float32)
 
-    fig = plt.figure(figsize=figsize_mm(84.0))
-    gs = gridspec.GridSpec(1, 2, width_ratios=[1.0, 1.18], wspace=0.34)
-    ax_a = fig.add_subplot(gs[0, 0])
-    ax_b = fig.add_subplot(gs[0, 1])
+    nat_dry = np.isfinite(ai) & (ai < 0.65) & np.isfinite(gpp) & (gpp >= 150.0) & np.isfinite(crop) & (crop <= 20.0)
+    p90_map = np.where(nat_dry & np.isfinite(p90), p90, np.nan)
 
-    # Panel a: GLEAM AI x PFT Heatmap Matrix (unchanged, #F2F2F2 for n < 100)
-    zones = ["Arid", "Semi-arid", "Dry sub-humid", "Humid"]
-    pfts = ["Shrubland", "Savanna", "Grassland", "Forest"]
-    mat_b = np.full((len(zones), len(pfts)), np.nan)
-    mat_e = np.full((len(zones), len(pfts)), np.nan)
-    mat_p = np.full((len(zones), len(pfts)), np.nan)
+    # Tightened C. & E. Asia crop focusing on the Loess Plateau–semi-arid transition belt
+    hotspots = [
+        ("Australia", "Australia", "#C0392B", [134, 150, -32, -19], (-40, -10, 112, 155)),
+        ("Sahel & North Africa", "Sahel", "#E67E22", [-10, 12, 10, 19.5], (5, 37, -18, 52)),
+        ("Southern Africa", "S. Africa", "#7D3C98", [16, 32, -29, -17], (-35, -10, 10, 42)),
+        ("Central & East Asia / Loess Plateau", "C. & E. Asia", "#1E8449", [103.5, 113.5, 34.5, 41.2], (28, 55, 45, 128)),
+        ("Western North America", "W. N. America", "#2874A6", [-118, -102, 31, 43], (20, 55, -128, -95)),
+    ]
 
-    for i, z in enumerate(zones):
-        for j, p in enumerate(pfts):
-            sub = axp[(axp["climate_zone"] == z) & (axp["pft"] == p)]
-            if len(sub) > 0 and int(sub.iloc[0]["n_pixels"]) >= 100:
-                mat_b[i, j] = float(sub.iloc[0]["beta_p90"])
-                mat_e[i, j] = float(sub.iloc[0]["sev_ext6_pct"])
-                mat_p[i, j] = float(sub.iloc[0]["p_p90_cl2"])
+    # Dynamic width_ratios proportional to true geographic aspect ratio (dlon * cos(mid_lat) / dlat)
+    aspect_ratios = []
+    for _, _, _, (x0, x1, y0, y1), _ in hotspots:
+        mid_lat = 0.5 * (y0 + y1)
+        ar = ((x1 - x0) * np.cos(np.deg2rad(mid_lat))) / max(y1 - y0, 1e-6)
+        aspect_ratios.append(ar)
 
-    cmap_m = cmaps["div_shift"].copy()
-    cmap_m.set_bad(color="#F2F2F2")
-    im = ax_a.imshow(mat_b, cmap=cmap_m, vmin=-0.30, vmax=0.30, aspect="auto")
-    ax_a.set_xticks(np.arange(len(pfts)))
-    ax_a.set_xticklabels(pfts, fontsize=6.4)
-    ax_a.set_yticks(np.arange(len(zones)))
-    ax_a.set_yticklabels(zones, fontsize=6.4)
-    for sp in ax_a.spines.values():
-        sp.set_linewidth(0.6)
-        sp.set_edgecolor("#7C8086")
+    bounds = [0, 3, 6, 9, 12, 15, 18]
+    cmap = cmaps["seq_lag"]
+    norm = BoundaryNorm(bounds, cmap.N, extend="max")
 
-    for i in range(len(zones)):
-        for j in range(len(pfts)):
-            if np.isfinite(mat_b[i, j]):
-                pv = mat_p[i, j]
-                stars = "***" if pv < 1e-3 else ("**" if pv < 1e-2 else ("*" if pv < 0.05 else ""))
-                txt_col = "white" if abs(mat_b[i, j]) > 0.20 else PALETTE["charcoal"]
-                ax_a.text(
-                    j, i, f"{mat_b[i, j]:+.2f}{stars}\n({mat_e[i, j]:.1f}%)",
-                    ha="center", va="center", fontsize=5.8, color=txt_col,
-                    fontweight="bold" if (i <= 1 and j <= 1) else "normal",
-                )
-            else:
-                ax_a.text(j, i, "n < 100", ha="center", va="center", fontsize=5.4, color="#9AA0A6")
+    fig = plt.figure(figsize=figsize_mm(134.0), facecolor="white")
+    outer = gridspec.GridSpec(2, 1, height_ratios=[1.42, 0.78], hspace=0.26)
 
-    cb = fig.colorbar(im, ax=ax_a, orientation="horizontal", fraction=0.058, pad=0.14, aspect=26)
-    cb.set_label(r"$b_{\mathrm{P90}}$ (GS mo / mo)", fontsize=6.4)
-    cb.outline.set_linewidth(0.5)
-    cb.ax.tick_params(labelsize=5.9, width=0.55)
-    ax_a.set_title(r"AI $\times$ PFT risk matrix", pad=5)
-    add_panel_label(ax_a, "a", x=-0.22, y=1.06)
+    # Top row: Rectangular global map (left) + Regional violin-boxplots (right)
+    top = gridspec.GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[0], width_ratios=[1.30, 1.0], wspace=0.38)
+    map_slot = gridspec.GridSpecFromSubplotSpec(2, 1, subplot_spec=top[0, 0], height_ratios=[1.0, 0.085], hspace=0.22)
+    ax_m = fig.add_subplot(map_slot[0, 0], projection=ccrs.PlateCarree())
+    cax = fig.add_subplot(map_slot[1, 0])
+    ax_v = fig.add_subplot(top[0, 1])
 
-    # Panel b: 2D Multivariate Bubble Quadrant Plot (Legacy % vs. b_P90, size ~ C_tot Pg C)
-    x_mid, y_mid = 34.3, 0.0
-    ax_b.axvspan(x_mid, 46.5, ymin=(y_mid - (-0.24)) / (0.58 - (-0.24)), ymax=1.0,
-                 color="#F9EAE6", alpha=0.72, zorder=0)
-    ax_b.axvline(x_mid, color="#7C8086", lw=0.7, ls="--", zorder=1)
-    ax_b.axhline(y_mid, color="#7C8086", lw=0.7, ls="--", zorder=1)
+    setup_rect_map(ax_m, show_lon_ticks=True, show_lat_ticks=True, tick_fs=6.2)
+    qm = ax_m.pcolormesh(lon, lat, p90_map, transform=ccrs.PlateCarree(), cmap=cmap, norm=norm, shading="auto", rasterized=True, zorder=3)
 
-    ax_b.text(35.0, 0.55, "High-legacy &\nhigh-sensitivity\nhotspot", ha="left", va="top",
-              fontsize=5.6, color=PALETTE["burgundy"], style="italic")
-    ax_b.text(x_mid - 0.35, 0.55, "Global mean\n34.3%", ha="right", va="top",
-              fontsize=5.4, color=PALETTE["mid_gray"])
-
-    # Clean per-region label offsets (dx, dy, ha, va) with zero text overlap
-    lbl_cfg = {
-        "Australia": ("Australia ★", 0.0, -0.068, "center", "top"),
-        "Sahel & North Africa": ("Sahel & N. Africa", 1.1, 0.035, "left", "bottom"),
-        "Central & East Asia / Loess Plateau": ("C. & E. Asia", -0.8, 0.055, "right", "bottom"),
-        "Southern Africa": ("S. Africa", 1.15, -0.042, "left", "top"),
-        "Western North America": ("W. N. America", -0.5, -0.045, "left", "top"),
-        "South America Drylands": ("S. America", 1.3, 0.00, "left", "center"),
-    }
-
-    for _, r in reg.iterrows():
-        rname = str(r["region"])
-        xv = float(r["legacy_carbon_pct"])
-        yv = float(r["b_p90_cl2"])
-        cv = float(r["c_tot_PgC"])
-        is_aus = (rname == "Australia")
-        b_size = cv * 75.0
-        col = PALETTE["terracotta"] if is_aus else (PALETTE["slate_blue"] if yv >= 0 else PALETTE["light_blue"])
-
-        ax_b.scatter([xv], [yv], s=b_size, color=col, alpha=0.86, edgecolor="white", lw=0.9, zorder=4)
-        short, dx, dy, ha, va = lbl_cfg[rname]
-        ax_b.text(
-            xv + dx, yv + dy, f"{short}\n({cv:.2f} Pg C)",
-            ha=ha, va=va, fontsize=5.8,
-            fontweight="bold" if is_aus else "normal",
-            color=PALETTE["burgundy"] if is_aus else PALETTE["charcoal"],
-            zorder=5,
+    for idx_h, (rk, sname, col, zext, _) in enumerate(hotspots):
+        x0, x1, y0, y1 = zext
+        rect = mpatches.Rectangle((x0, y0), x1 - x0, y1 - y0, fill=False, edgecolor="#111111", lw=1.35, transform=ccrs.PlateCarree(), zorder=11)
+        ax_m.add_patch(rect)
+        lbl_char = chr(ord("c") + idx_h)
+        ax_m.text(
+            x0, y1 + 1.8, lbl_char, fontsize=7.2, fontweight="bold", color="#111111",
+            transform=ccrs.PlateCarree(), zorder=12,
+            bbox=dict(boxstyle="square,pad=0.08", fc="white", ec="none", alpha=0.88),
         )
 
-    # Minimal bubble-size legend in lower-right open space
-    for sz_pg, sx in ((1.5, 38.2), (3.5, 42.5)):
-        ax_b.scatter([sx], [-0.155], s=sz_pg * 75.0, facecolor="none", edgecolor="#7C8086", lw=0.75, zorder=3)
-        ax_b.text(sx, -0.215, f"{sz_pg:.1f} Pg C", ha="center", va="top", fontsize=5.3, color=PALETTE["mid_gray"])
+    cb = fig.colorbar(qm, cax=cax, orientation="horizontal", extend="max", ticks=bounds)
+    cb.set_label("Severe-drought P90 recovery lag (GS months)", fontsize=7.4, labelpad=2.0)
+    cb.ax.tick_params(labelsize=6.4, length=2.2, width=0.55)
+    cb.outline.set_linewidth(0.55)
+    cb.outline.set_edgecolor("#333333")
+    add_panel_label(ax_m, "a", x=-0.07, y=1.04)
 
-    ax_b.set_xlim(25.0, 46.5)
-    ax_b.set_ylim(-0.24, 0.58)
-    ax_b.set_xlabel("Post-drought legacy carbon share (%)")
-    ax_b.set_ylabel(r"P90 recovery sensitivity, $b_{\mathrm{P90}}$ (GS mo / mo)")
-    style_axes(ax_b)
-    ax_b.set_title("Regional carbon-legacy risk space", pad=5)
-    add_panel_label(ax_b, "b", x=-0.18, y=1.06)
+    # Panel b: Regional horizontal violin + white narrow boxplot
+    lat2d, lon2d = np.meshgrid(lat, lon, indexing="ij")
+    reg_order = hotspots + [("South America Drylands", "S. America", "#7F8C8D", None, (-55, -5, -82, -34))]
+    y_pos = np.arange(len(reg_order))[::-1]
+    for yi, (rk, sname, col, _, rbox) in zip(y_pos, reg_order):
+        la0, la1, lo0, lo1 = rbox
+        m = nat_dry & np.isfinite(p90) & (lat2d >= la0) & (lat2d <= la1) & (lon2d >= lo0) & (lon2d <= lo1)
+        vals = p90[m]
+        vp = ax_v.violinplot([vals], positions=[yi], orientation="horizontal", widths=0.68, showmeans=False, showmedians=False, showextrema=False)
+        for body in vp["bodies"]:
+            body.set_facecolor(col)
+            body.set_edgecolor("#222222")
+            body.set_linewidth(0.65)
+            body.set_alpha(0.52)
+        q25, med, q75 = np.percentile(vals, [25, 50, 75])
+        q10, q90v = np.percentile(vals, [10, 90])
+        ax_v.plot([q10, q90v], [yi, yi], color="#111111", lw=0.8, zorder=3)
+        ax_v.barh(yi, q75 - q25, left=q25, height=0.20, color="white", edgecolor="#111111", lw=0.7, zorder=4)
+        ax_v.plot([med, med], [yi - 0.10, yi + 0.10], color="#111111", lw=1.2, zorder=5)
+        rrow = reg_df.loc[rk]
+        ax_v.text(24.6, yi, f"{rrow['c_tot_PgC']:.2f} Pg C ({rrow['legacy_carbon_pct']:.0f}%)",
+                  va="center", ha="left", fontsize=6.4, color=col, fontweight="bold")
+
+    ax_v.set_yticks(y_pos)
+    ax_v.set_yticklabels([x[1] for x in reg_order], fontsize=6.8)
+    ax_v.set_xlim(0, 39.5)
+    ax_v.set_xticks([0, 6, 12, 18, 24])
+    ax_v.set_xlabel("P90 recovery lag (GS months)")
+    style_axes(ax_v, grid_axis="x")
+    add_panel_label(ax_v, "b", x=-0.24, y=1.04)
+
+    # Bottom row: 5 equal-height insets with true-aspect dynamic width_ratios
+    bot = gridspec.GridSpecFromSubplotSpec(1, 5, subplot_spec=outer[1], width_ratios=aspect_ratios, wspace=0.07)
+    for idx_h, (rk, sname, col, zext, _) in enumerate(hotspots):
+        ax_i = fig.add_subplot(bot[0, idx_h], projection=ccrs.PlateCarree())
+        x0, x1, y0, y1 = zext
+        ax_i.set_extent([x0, x1, y0, y1], crs=ccrs.PlateCarree())
+        ax_i.set_aspect("auto")
+        ax_i.set_facecolor("white")
+        ax_i.add_feature(cfeature.LAND, facecolor="#E5E5E5", edgecolor="none", zorder=1)
+        ax_i.pcolormesh(lon, lat, p90_map, transform=ccrs.PlateCarree(), cmap=cmap, norm=norm, shading="auto", rasterized=True, zorder=3)
+        ax_i.coastlines(resolution="50m", color="#333333", linewidth=0.45, zorder=10)
+        ax_i.add_feature(cfeature.BORDERS, edgecolor="#666666", linewidth=0.35, zorder=9)
+        for sp in ax_i.spines.values():
+            sp.set_edgecolor("#111111")
+            sp.set_linewidth(1.05)
+            sp.set_linestyle("-")
+        _add_100km_scalebar(ax_i, x0, x1, y0, y1)
+        lbl_char = chr(ord("c") + idx_h)
+        ax_i.text(
+            0.03, 0.96, f"{lbl_char}  {sname}",
+            transform=ax_i.transAxes, ha="left", va="top",
+            fontsize=6.6, fontweight="bold", color="#111111", zorder=13,
+            bbox=dict(boxstyle="round,pad=0.14", fc="white", ec="none", alpha=0.88),
+        )
 
     save_nc_figure(fig, "Fig3_ecological_hotspots_regional_verification")
+    shutil.copy2(PROJECT_ROOT / "outputs/figures/manuscript/Fig3_ecological_hotspots_regional_verification.pdf",
+                 PROJECT_ROOT / "latex_submission/figures/main/Fig3.pdf")
     return 0
 
 

@@ -1,0 +1,5 @@
+analysis,script,B_iterations,seed,block_unit,status
+"R4 Memory Ratchet (Spatial-block Hi-Lo gap, 5 deg & 2 deg)",src/audit_v6/phase2_4_p1_robustness.py,10000,2026,"5x5 deg (346) & 2x2 deg (1,370)","Verified (main & SI report B=10,000)"
+R4 Memory Ratchet (Initial Stage 8 audit),src/audit_r1_r4/r4_memory_ratchet_deconfounded.py,1000,42,5x5 deg (346),"Superseded by B=10,000 in v6 audit; identical point estimate +9.16 g C m-2"
+Sample-size & Survival P90 sensitivity (STable 14),src/audit_p0/stage2_p90_sample_censoring_audit.py,1000,42,5x5 deg (346),"Verified (Methods & STable 14 explicitly state B=1,000)"
+tau_root estimation uncertainty (Moving-block Bootstrap),src/audit_v6/phase2_4_p1_robustness.py,500,2026,"12-month temporal blocks (n=3,000 pixels)",Verified (Methods & Note 8 explicitly state B=500)

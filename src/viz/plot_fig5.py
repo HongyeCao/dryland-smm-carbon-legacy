@@ -1,25 +1,29 @@
 #!/usr/bin/env python3
 """
-Figure 5 (1+2 layout, Bar Chart #2 in Panel a ONLY, diversified NC visual grammar):
-  a: 10 independent CMIP6 ESMs vs. 1.0 deg OBS T_hydro / T_bio horizontal stacked bars (unchanged).
-  b: Polar Radar Bias Profile (7 metrics around circle, Ratio = 1.0 dashed ring, MME median polygon
-     + IQR shaded band highlighting inward collapse at T_bio 0.41x & Ratchet dRes 0.48x).
-  c: Permafrost-masked trade-off slope 4-quadrant scatter (unchanged).
+Figure 5 (Stage 10 Nature Communications Aspect-Ratio Polish):
+  figsize = (10.5, 7.4) in, height_ratios = [1.15, 1.05].
+  a: Stacked horizontal bars (10 ESMs + MME + OBS) with top horizontal legend.
+  b: Three-depth T_resid bias comparison (ylim top raised to 74 for generous headroom
+     above violins) with black-edged violins, white narrow boxplots, and bold MME bars.
+  c: High-contrast OBS star & MME diamond in trade-off slope space.
 """
 
 from __future__ import annotations
+
+import shutil
+import sys
+from pathlib import Path
 
 import matplotlib.gridspec as gridspec
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from style_nc import (
-    PALETTE,
+    PROJECT_ROOT,
     TABLE_DIR,
-    add_panel_label,
     apply_nc_style,
-    figsize_mm,
     save_nc_figure,
     style_axes,
 )
@@ -27,151 +31,125 @@ from style_nc import (
 
 def main() -> int:
     apply_nc_style()
+    plt.rcParams.update({
+        "font.size": 11.2,
+        "axes.labelsize": 11.8,
+        "xtick.labelsize": 10.6,
+        "ytick.labelsize": 10.6,
+        "legend.fontsize": 11.4,
+    })
 
     all10 = pd.read_csv(TABLE_DIR / "phase3_cmip6_all10_models.csv")
     obs_all = all10[(all10["source_id"] == "OBS_GLEAM_GOSIF") & (all10["member_id"] == "all_dryland")].iloc[0]
-    mod = all10[(all10["source_id"] != "OBS_GLEAM_GOSIF") & (all10["scenario"] == "modern")].copy()
+    mod = all10[(all10["source_id"] != "OBS_GLEAM_GOSIF") & (all10["scenario"] == "modern") & (all10["period"] == "2000-2024")].copy()
     mod = mod.sort_values("t_bio_mean", ascending=True).reset_index(drop=True)
 
-    fig = plt.figure(figsize=figsize_mm(148.0))
-    gs = gridspec.GridSpec(2, 2, height_ratios=[1.05, 1.08], wspace=0.34, hspace=0.58)
+    df_d = pd.read_csv(PROJECT_ROOT / "outputs/audit_p1/p1_cmip6_depth_and_family_audit.csv")
+    dm = df_d[df_d["audit_section"] == "P1_3_Depth_Model"].copy()
+
+    fig = plt.figure(figsize=(10.5, 7.4), facecolor="white")
+    gs = gridspec.GridSpec(2, 2, height_ratios=[1.15, 1.05], width_ratios=[1.08, 1.0], hspace=0.40, wspace=0.28)
     ax_a = fig.add_subplot(gs[0, :])
-    ax_b = fig.add_subplot(gs[1, 0], projection="polar")
+    ax_b = fig.add_subplot(gs[1, 0])
     ax_c = fig.add_subplot(gs[1, 1])
 
-    # Panel a (Bar Chart #2, unchanged)
-    labels = list(mod["source_id"]) + ["OBS (1.0° GLEAM+GOSIF)"]
-    th = np.append(mod["t_hydro_mean"].values, float(obs_all["t_hydro_mean"]))
-    tb = np.append(mod["t_bio_mean"].values, float(obs_all["t_bio_mean"]))
-    ya = np.arange(len(labels))
+    # --- Panel a: Stacked horizontal bars with TOP horizontal legend ---
+    obs_th, obs_tr = float(obs_all["t_hydro_mean"]), float(obs_all["t_bio_mean"])
+    mme_th, mme_tr = float(np.median(mod["t_hydro_mean"])), float(np.median(mod["t_bio_mean"]))
 
-    ax_a.barh(ya, th, height=0.60, color=PALETTE["teal"], alpha=0.88, edgecolor="white", lw=0.5, label=r"$T_{\mathrm{hydro}}$ (soil water deficit)")
-    ax_a.barh(ya, tb, left=th, height=0.60, color=PALETTE["terracotta"], alpha=0.88, edgecolor="white", lw=0.5, label=r"$T_{\mathrm{bio}}$ (physiological legacy)")
-    ax_a.axhline(len(labels) - 1.5, color=PALETTE["charcoal"], lw=0.7, ls="--")
+    names = list(mod["source_id"]) + ["CMIP6 MME (n=10, 8 fam.)", "OBS (1.0° GLEAM+GOSIF)"]
+    ths = list(mod["t_hydro_mean"]) + [mme_th, obs_th]
+    trs = list(mod["t_bio_mean"]) + [mme_tr, obs_tr]
+    y = np.arange(len(names), dtype=float)
+    y[-2] += 0.28
+    y[-1] += 0.56
 
-    for i, (vh, vb) in enumerate(zip(th, tb)):
-        is_obs = (i == len(labels) - 1)
-        ax_a.text(
-            vh + vb + 0.08, i, f"$T_{{\\mathrm{{bio}}}}$ = {vb:.2f}",
-            va="center", ha="left", fontsize=6.0,
-            fontweight="bold" if is_obs else "normal",
-            color=PALETTE["burgundy"] if is_obs else PALETTE["terracotta"],
-        )
+    for yi, nm, th, tr in zip(y, names, ths, trs):
+        is_mme = nm.startswith("CMIP6 MME")
+        is_obs = nm.startswith("OBS")
+        ec = "#000000" if is_mme else "white"
+        lw = 1.6 if is_mme else 0.6
+        ax_a.barh(yi, th, height=0.66, color="#316B83", alpha=0.95 if (is_mme or is_obs) else 0.72, edgecolor=ec, lw=lw)
+        ax_a.barh(yi, tr, left=th, height=0.66, color="#E05A2B", alpha=0.96 if (is_mme or is_obs) else 0.78, edgecolor=ec, lw=lw)
+        ax_a.text(th + tr + 0.08, yi, f"T_resid = {tr:.2f}", va="center", ha="left",
+                  fontsize=10.2, fontweight="bold" if (is_mme or is_obs) else "normal",
+                  color="#000000" if is_mme else ("#A51C24" if is_obs else "#333333"))
 
-    ax_a.set_yticks(ya)
-    ax_a.set_yticklabels(labels, fontsize=6.4)
+    ax_a.axhline(len(mod) - 0.36, color="#666666", lw=0.85, ls="--")
+    ax_a.set_yticks(y)
+    ax_a.set_yticklabels(names, fontsize=10.6)
     ax_a.get_yticklabels()[-1].set_fontweight("bold")
-    ax_a.set_xlim(0, 6.25)
+    ax_a.get_yticklabels()[-2].set_fontweight("bold")
+    ax_a.set_xlim(0, 5.55)
     ax_a.set_xlabel("Mean severe-drought recovery lag (GS months, 2000–2024)")
-    ax_a.legend(loc="lower right", frameon=False, fontsize=6.3)
-    ax_a.text(
-        0.99, 0.80,
-        r"10/10 ESMs underestimate $T_{\mathrm{bio}}$" + "\n"
-        + r"MME = 0.69 vs. OBS = 1.68 GS mo" + "\n"
-        + r"$-59.0\%$ (LOMO $-59.6\%$ to $-58.3\%$)",
-        transform=ax_a.transAxes, ha="right", va="top", fontsize=6.2, color=PALETTE["burgundy"],
+    ax_a.legend(
+        handles=[
+            plt.Rectangle((0, 0), 1, 1, fc="#316B83", label=r"$T_{\mathrm{hydro}}$ (soil moisture deficit)"),
+            plt.Rectangle((0, 0), 1, 1, fc="#E05A2B", label=r"$T_{\mathrm{resid}}$ (post-rewetting residual lag)"),
+        ],
+        loc="lower center", bbox_to_anchor=(0.50, 1.02), ncol=2, frameon=False, fontsize=12.0, columnspacing=1.8,
     )
     style_axes(ax_a, grid_axis="x")
-    ax_a.set_title(r"ESM underestimation of physiological legacy ($T_{\mathrm{bio}}$)", pad=5)
-    add_panel_label(ax_a, "a", x=-0.09, y=1.05)
+    ax_a.text(-0.14, 1.04, "a", transform=ax_a.transAxes, fontsize=15.0, fontweight="bold", va="bottom", ha="left", color="#141619")
 
-    # Panel b: Polar Radar Bias Profile (7 metrics, Ratio = 1.0 dashed reference ring)
-    m_specs = [
-        ("t_bio_mean", r"$T_{\mathrm{bio}}$" + "\n(0.41×)"),
-        ("ratchet_hi_res_drop", r"Ratchet $\Delta\mathrm{Res}$" + "\n(0.48×)"),
-        ("ext6_pct", "Ext6 %\n(0.78×)"),
-        ("p90_rec_pix_mean", "P90 lag\n(0.79×)"),
-        ("legacy_carbon_pct", "Legacy C\n(0.91×)"),
-        ("t_hydro_mean", r"$T_{\mathrm{hydro}}$" + "\n(1.12×)"),
-        ("tau_root_med", r"$\tau_{\mathrm{root}}$" + "\n(1.27×)"),
+    # --- Panel b: Three-depth violin + white narrow boxplot + generous headroom (ylim top=74) ---
+    b_mrso = (100.0 * (mod["t_bio_mean"].values - obs_tr) / obs_tr)
+    b_mrsol = dm.loc[dm["has_mrsol"] == True, "t_resid_bias_mrsol_1m_pct"].dropna().values
+    b_mrsos = dm["t_resid_bias_mrsos_10cm_pct"].dropna().values
+
+    groups = [
+        ("Total-col.\nmrso (n=10)", b_mrso, "#316B83", "-59.0%\n(10/10 ESMs)"),
+        ("0–100 cm\nmrsol (n=8)", b_mrsol, "#E05A2B", "-20.9%\n(7/8 ESMs)"),
+        ("0–10 cm\nmrsos (n=10)", b_mrsos, "#1E8449", "-15.0%\n(9/10 ESMs)"),
     ]
-    n_m = len(m_specs)
-    angles = np.linspace(0, 2.0 * np.pi, n_m, endpoint=False)
-    meds, q25s, q75s = [], [], []
-    for col, _ in m_specs:
-        ov = abs(float(obs_all[col]))
-        ratios = np.abs(mod[col].values) / max(ov, 1e-6)
-        q25, med, q75 = np.percentile(ratios, [25, 50, 75])
-        meds.append(med)
-        q25s.append(q25)
-        q75s.append(q75)
+    xb = np.arange(len(groups))
+    ax_b.axhline(0.0, color="#444444", lw=0.95, ls="--", zorder=1)
+    rng = np.random.default_rng(11)
+    for xi, (lbl, vals, col, tag) in enumerate(groups):
+        vp = ax_b.violinplot([vals], positions=[xi], widths=0.58, showmeans=False, showmedians=False, showextrema=False)
+        for body in vp["bodies"]:
+            body.set_facecolor(col)
+            body.set_edgecolor("#222222")
+            body.set_linewidth(0.85)
+            body.set_alpha(0.38)
+        q25, med, q75 = np.percentile(vals, [25, 50, 75])
+        ax_b.bar(xi, q75 - q25, bottom=q25, width=0.16, color="white", edgecolor="#111111", lw=0.9, zorder=3)
+        jit = rng.uniform(-0.14, 0.14, size=len(vals))
+        ax_b.scatter(xi + jit, vals, s=26, color=col, alpha=0.80, edgecolor="white", lw=0.55, zorder=4)
+        ax_b.plot([xi - 0.24, xi + 0.24], [med, med], color="#000000", lw=3.2, solid_capstyle="round", zorder=6)
+        # Generous vertical clearance above violin tops
+        y_top = max(vals) + (11.5 if xi > 0 else 10.5)
+        ax_b.text(xi, y_top, tag, ha="center", va="bottom", fontsize=10.2, fontweight="bold", color="#000000")
 
-    ang_c = np.append(angles, angles[0])
-    med_c = np.append(meds, meds[0])
-    q25_c = np.append(q25s, q25s[0])
-    q75_c = np.append(q75s, q75s[0])
+    ax_b.set_xticks(xb)
+    ax_b.set_xticklabels([g[0] for g in groups], fontsize=10.5)
+    ax_b.set_ylim(-106, 76)
+    ax_b.set_ylabel(r"$T_{\mathrm{resid}}$ bias vs. OBS (%)")
+    style_axes(ax_b, grid_axis="y")
+    ax_b.text(-0.18, 1.04, "b", transform=ax_b.transAxes, fontsize=15.0, fontweight="bold", va="bottom", ha="left", color="#141619")
 
-    ax_b.set_theta_offset(np.pi / 2.0)
-    ax_b.set_theta_direction(-1)
-    # Reference circle at Ratio = 1.0 (OBS)
-    th_ring = np.linspace(0, 2.0 * np.pi, 180)
-    ax_b.plot(th_ring, np.ones_like(th_ring), color=PALETTE["charcoal"], lw=0.95, ls="--", zorder=2, label="OBS (1.0×)")
-    # IQR ring band + MME median polygon
-    ax_b.fill_between(ang_c, q25_c, q75_c, color=PALETTE["terracotta"], alpha=0.22, edgecolor="none", zorder=3, label="CMIP6 IQR")
-    ax_b.plot(ang_c, med_c, "-o", color=PALETTE["terracotta"], lw=1.65, ms=4.5, zorder=4, label="MME median")
-
-    ax_b.set_ylim(0.0, 1.62)
-    ax_b.set_yticks([0.5, 1.0, 1.5])
-    ax_b.set_yticklabels(["0.5×", "1.0×", "1.5×"], fontsize=5.5, color=PALETTE["mid_gray"])
-    ax_b.set_rlabel_position(148)
-    ax_b.set_xticks(angles)
-    ax_b.set_xticklabels([x[1] for x in m_specs], fontsize=5.8)
-    ax_b.tick_params(axis="x", pad=5.5)
-    ax_b.grid(True, linestyle="-", linewidth=0.4, color="#9EA3AA", alpha=0.30)
-    ax_b.spines["polar"].set_linewidth(0.55)
-    ax_b.spines["polar"].set_color("#8C9096")
-    ax_b.legend(loc="lower center", bbox_to_anchor=(0.50, -0.24), ncol=3, columnspacing=0.8, handlelength=1.4, frameon=False, fontsize=5.6)
-    ax_b.set_title("Multi-metric bias radar (MME / OBS)", pad=14, loc="center", y=1.08)
-    add_panel_label(ax_b, "b", x=-0.22, y=1.14)
-
-    # Panel c: Permafrost-masked trade-off slope 4-quadrant scatter (unchanged)
-    ax_c.axvline(0.0, color="#7C8086", lw=0.7, ls="--", zorder=1)
-    ax_c.axhline(0.0, color="#7C8086", lw=0.7, ls="--", zorder=1)
-    ax_c.axvspan(0.0, 0.026, ymin=0.24, ymax=1.0, color="#EBF3EE", alpha=0.50, zorder=0)
-
-    sx = mod["slope_res_tau_nofreeze"].values
-    sy = mod["slope_p90_tau_nofreeze"].values
-    ax_c.scatter(sx, sy, s=44, color=PALETTE["slate_blue"], alpha=0.88, edgecolor="white", lw=0.7, zorder=3, label="CMIP6 ESMs (n=10)")
-    ax_c.scatter([np.median(sx)], [np.median(sy)], s=70, marker="D", color=PALETTE["ochre"], edgecolor="white", lw=0.75, zorder=4, label="MME median")
-    ax_c.scatter(
-        [float(obs_all["slope_res_tau_nofreeze"])], [float(obs_all["slope_p90_tau_nofreeze"])],
-        s=105, marker="*", color=PALETTE["terracotta"], edgecolor="white", lw=0.6, zorder=5, label="OBS (1.0°)"
-    )
-
-    ann_cfg = {
-        "CNRM-ESM2-1": (-0.002, 0.035, "right", False),
-        "CNRM-CM6-1": (0.002, 0.03, "left", False),
-        "UKESM1-0-LL": (0.002, 0.03, "left", False),
-        "BCC-CSM2-MR": (0.004, 0.075, "left", True),
-        "IPSL-CM6A-LR": (0.005, -0.075, "left", True),
-    }
-    for _, r in mod.iterrows():
-        s_id = str(r["source_id"])
-        if s_id not in ann_cfg:
-            continue
-        xv, yv = float(r["slope_res_tau_nofreeze"]), float(r["slope_p90_tau_nofreeze"])
-        dx, dy, ha, use_line = ann_cfg[s_id]
-        lbl_s = s_id.replace("-LR", "").replace("-MR", "")
-        if use_line:
-            ax_c.annotate(
-                lbl_s, xy=(xv, yv), xytext=(xv + dx, yv + dy),
-                fontsize=5.3, color=PALETTE["mid_gray"], ha=ha, va="center",
-                arrowprops=dict(arrowstyle="-", lw=0.45, color="#8C9096"),
-            )
-        else:
-            ax_c.text(xv + dx, yv + dy, lbl_s, fontsize=5.3, color=PALETTE["mid_gray"], ha=ha)
-
-    ax_c.text(0.024, 0.56, "Double-edged\nquadrant (+, +)", ha="right", va="top", fontsize=5.8, color=PALETTE["sage"], fontweight="bold")
-    ax_c.set_xlim(-0.032, 0.026)
-    ax_c.set_ylim(-0.26, 0.84)
+    # --- Panel c: High-contrast OBS star & MME diamond ---
+    ax_c.axvspan(0, 0.025, ymin=0.25, ymax=1.0, color="#E8F6F0", alpha=0.90, zorder=0)
+    ax_c.axvline(0.0, color="#666666", lw=0.85, ls="--", zorder=1)
+    ax_c.axhline(0.0, color="#666666", lw=0.85, ls="--", zorder=1)
+    bx = mod["slope_res_tau_nofreeze"].values
+    by = mod["slope_p90_tau_nofreeze"].values
+    ax_c.scatter(bx, by, s=44, color="#7F8C9A", alpha=0.78, edgecolor="#22252A", lw=0.75, zorder=3, label="Individual ESMs (n=10)")
+    ax_c.scatter([np.median(bx)], [np.median(by)], s=135, marker="D", color="#000000", edgecolor="white", lw=1.3, zorder=5, label="MME median")
+    ax_c.scatter([float(obs_all["slope_res_tau_nofreeze"])], [float(obs_all["slope_p90_tau_nofreeze"])],
+                 s=240, marker="*", color="#D73027", edgecolor="#111111", lw=1.0, zorder=6, label="OBS (1.0°)")
+    ax_c.text(0.013, 0.58, "Double-edged\nquadrant (+, +)", ha="center", va="center", fontsize=10.4, color="#1E8449", fontweight="bold")
+    ax_c.set_xlim(-0.032, 0.025)
+    ax_c.set_ylim(-0.26, 0.86)
     ax_c.set_xlabel(r"$b_{\mathrm{res}}$ (permafrost-masked)")
     ax_c.set_ylabel(r"$b_{\mathrm{P90}}$ (permafrost-masked)")
-    ax_c.legend(loc="upper center", bbox_to_anchor=(0.50, 1.02), ncol=2, frameon=False, fontsize=5.7)
-    style_axes(ax_c)
-    ax_c.set_title("Trade-off slope diagnosis", pad=5)
-    add_panel_label(ax_c, "c", x=-0.18, y=1.06)
+    ax_c.legend(loc="upper left", frameon=False, fontsize=10.2)
+    style_axes(ax_c, grid_axis="both")
+    ax_c.text(-0.18, 1.04, "c", transform=ax_c.transAxes, fontsize=15.0, fontweight="bold", va="bottom", ha="left", color="#141619")
 
     save_nc_figure(fig, "Fig5_cmip6_historical_bias")
+    shutil.copy2(PROJECT_ROOT / "outputs/figures/manuscript/Fig5_cmip6_historical_bias.pdf",
+                 PROJECT_ROOT / "latex_submission/figures/main/Fig5.pdf")
     return 0
 
 

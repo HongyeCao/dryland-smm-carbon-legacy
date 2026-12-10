@@ -135,34 +135,34 @@ def build_fig5_and_fig6():
     mod = cmip[(cmip["scenario"] == "modern") & (cmip["period"] == "2000-2024")].sort_values("t_bio_mean", ascending=True).reset_index(drop=True)
     mod_by_src = mod.set_index("source_id")
 
-    # Fig 5a: T_hydro, T_bio, T_total for 10 ESMs + OBS
+    # Fig 5a: T_hydro, T_resid, T_total for 10 ESMs + OBS
     rows_5a = []
     for _, r in mod.iterrows():
         rows_5a.append({
             "source_id": r["source_id"],
             "member_id": r["member_id"],
             "t_hydro_mean_gs_mo": float(r["t_hydro_mean"]),
-            "t_bio_mean_gs_mo": float(r["t_bio_mean"]),
+            "t_resid_mean_gs_mo": float(r["t_bio_mean"]),
             "t_total_mean_gs_mo": float(r["t_hydro_mean"]) + float(r["t_bio_mean"]),
-            "t_bio_bias_pct_vs_obs": 100.0 * (float(r["t_bio_mean"]) - float(obs_all["t_bio_mean"])) / float(obs_all["t_bio_mean"]),
+            "t_resid_bias_pct_vs_obs": 100.0 * (float(r["t_bio_mean"]) - float(obs_all["t_bio_mean"])) / float(obs_all["t_bio_mean"]),
         })
     rows_5a.append({
         "source_id": "OBS (1.0deg GLEAM+GOSIF)",
         "member_id": "all_dryland",
         "t_hydro_mean_gs_mo": float(obs_all["t_hydro_mean"]),
-        "t_bio_mean_gs_mo": float(obs_all["t_bio_mean"]),
+        "t_resid_mean_gs_mo": float(obs_all["t_bio_mean"]),
         "t_total_mean_gs_mo": float(obs_all["t_hydro_mean"]) + float(obs_all["t_bio_mean"]),
-        "t_bio_bias_pct_vs_obs": 0.0,
+        "t_resid_bias_pct_vs_obs": 0.0,
     })
     df_5a = pd.DataFrame(rows_5a)
 
     # Fig 5b: Bias Radar (7 metrics)
     m_specs = [
-        ("t_bio_mean", "T_bio (GS mo)"),
+        ("t_bio_mean", "T_resid (GS mo)"),
         ("ratchet_hi_res_drop", "Ratchet delta_Res (z)"),
         ("ext6_pct", "Ext6 (%)"),
         ("p90_rec_pix_mean", "P90 recovery lag (GS mo)"),
-        ("legacy_carbon_pct", "Legacy carbon share (%)"),
+        ("legacy_carbon_pct", "Post-drought GPP deficit share (%)"),
         ("t_hydro_mean", "T_hydro (GS mo)"),
         ("tau_root_med", "tau_root median (mo)"),
     ]
@@ -301,22 +301,32 @@ def main() -> int:
     df_5a, df_5b, df_5c, df_6a, df_6b, df_6c = build_fig5_and_fig6()
 
     sheets = [
-        ("Fig1b_Tradeoff", build_fig1b()),
-        ("Fig1c_TailTrap", build_fig1c()),
-        ("Fig2a_LagDecomp", pd.read_csv(TABLE_DIR / "phase2b2_hydro_bio_decomp_bins.csv")),
-        ("Fig2b_CarbonLedger", pd.read_csv(TABLE_DIR / "phase2b2_carbon_ledger_pgc.csv")),
-        ("Fig2c_Ratchet", pd.read_csv(TABLE_DIR / "phase2b2_compound_ratchet.csv")),
+        ("Fig2a_Tradeoff", build_fig1b()),
+        ("Fig2a_TailTrap", build_fig1c()),
+        ("Fig2b_LagDecomp", pd.read_csv(TABLE_DIR / "phase2b2_hydro_bio_decomp_bins.csv").rename(
+            columns={"t_bio_mean": "t_resid_mean", "t_bio_sem": "t_resid_sem"}
+        )),
+        ("Fig2c_GPPDeficitLedger", pd.read_csv(TABLE_DIR / "phase2b2_carbon_ledger_pgc.csv")),
+        ("Fig2de_Ratchet", pd.read_csv(TABLE_DIR / "phase2b2_compound_ratchet.csv")),
         ("Fig3a_AI_PFT_Matrix", pd.read_csv(TABLE_DIR / "phase2b1_gleam_aridity_pft_stratification.csv")),
-        ("Fig3b_RegionalRisk", pd.read_csv(TABLE_DIR / "phase3b2_regional_obs_summary.csv")),
+        ("Fig3b_RegionalRisk", pd.read_csv(TABLE_DIR / "phase3b2_regional_obs_summary.csv").rename(
+            columns={"t_bio_mean": "t_resid_mean", "legacy_carbon_pct": "post_drought_gpp_deficit_pct"}
+        )),
         ("Fig4b_EtQuartiles_KDE", build_fig4b()),
-        ("Fig4c_SEM_Paths", pd.read_csv(TABLE_DIR / "phase2b3_sem_path_effects.csv")),
-        ("Fig5a_CMIP6_Tbio", df_5a),
-        ("Fig5b_BiasRadar", df_5b),
-        ("Fig5c_SlopeDiag", df_5c),
-        ("Fig6a_CompoundSurge", df_6a),
-        ("Fig6b_OC_Carbon", df_6b),
-        ("Fig6c_OC_P90", df_6c),
-        ("Fig7b_RegionalCMIP6", pd.read_csv(TABLE_DIR / "phase3b3_regional_cmip6_summary.csv")),
+        ("Fig4cd_SEM_Paths", pd.read_csv(TABLE_DIR / "phase2b3_sem_path_effects.csv")),
+        ("Fig5b_CMIP6_Tresid", df_5a),
+        ("Fig5d_BiasProfile", df_5b),
+        ("Fig5e_SlopeDiag", df_5c),
+        ("Fig6k_CompoundSurge", df_6a),
+        ("Fig6j_OC_GPPDeficit", df_6b),
+        ("Fig6k_OC_P90", df_6c),
+        ("Fig6k_RegionalCMIP6", pd.read_csv(TABLE_DIR / "phase3b3_regional_cmip6_summary.csv").rename(
+            columns={"t_bio_med": "t_resid_med"}
+        )),
+        ("R1_PureMet_TwoPart", pd.read_csv(ROOT / "outputs" / "audit_r1_r4" / "r1_pure_met_drought_twopart.csv")),
+        ("R2_GLDAS_Stratified", pd.read_csv(ROOT / "outputs" / "audit_r1_r4" / "r2_gldas_rootmoist_stratified_validation.csv")),
+        ("R3_MultiGPP_FireFree", pd.read_csv(ROOT / "outputs" / "audit_r1_r4" / "r3_multi_gpp_and_firefree_carbon_ledger.csv")),
+        ("R4_Ratchet_Deconf", pd.read_csv(ROOT / "outputs" / "audit_r1_r4" / "r4_memory_ratchet_deconfounded.csv")),
     ]
 
     wb = openpyxl.Workbook()

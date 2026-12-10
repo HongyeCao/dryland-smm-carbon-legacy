@@ -40,8 +40,8 @@ def save_si_fig(fig: plt.Figure, stem: str) -> None:
     SI_FIG_DIR.mkdir(parents=True, exist_ok=True)
     pdf_p = SI_FIG_DIR / f"{stem}.pdf"
     png_p = SI_FIG_DIR / f"{stem}.png"
-    fig.savefig(pdf_p, format="pdf", bbox_inches="tight", pad_inches=0.05)
-    fig.savefig(png_p, format="png", dpi=300, bbox_inches="tight", pad_inches=0.05)
+    fig.savefig(pdf_p, format="pdf", dpi=600, bbox_inches="tight", pad_inches=0.22)
+    fig.savefig(png_p, format="png", dpi=600, bbox_inches="tight", pad_inches=0.22)
     plt.close(fig)
     print(f"Saved: {pdf_p.name} & {png_p.name} (300 dpi)")
 
@@ -66,31 +66,32 @@ def main() -> int:
     # -------------------------------------------------------------------------
     # SFig 11: Spatial Map of Modern T_bio Bias & % ESMs Underestimating T_bio
     # -------------------------------------------------------------------------
-    fig = plt.figure(figsize=figsize_mm(144.0))
-    outer = gridspec.GridSpec(2, 1, hspace=0.32)
+    fig = plt.figure(figsize=figsize_mm(162.0))
+    outer = gridspec.GridSpec(2, 1, hspace=0.48, top=0.92, bottom=0.08)
     for row_i, (arr, cmap, vmin, vmax, ext, ttl, cblbl, zcol, zlbl, zlim, vln) in enumerate([
-        (tb_bias, cmaps["div_shift"], -3.0, 1.5, "both", r"Modern $T_{\mathrm{bio}}$ bias (CMIP6 MME minus OBS, 2000–2024)", r"$\Delta T_{\mathrm{bio}}$ (GS months)", PALETTE["slate_blue"], r"$\Delta T_{\mathrm{bio}}$", (-3.0, 1.5), 0.0),
-        (tb_neg, cmaps["seq_agree"], 50.0, 100.0, "min", r"Model agreement on $T_{\mathrm{bio}}$ underestimation (10 ESMs)", "Models with $T_{\\mathrm{bio,ESM}} < T_{\\mathrm{bio,OBS}}$ (%)", PALETTE["teal"], "Agree\n(%)", (40, 102), 80.0),
+        (tb_bias, cmaps["div_shift"], -3.0, 1.5, "both", r"Modern $T_{\mathrm{resid}}$ bias (CMIP6 MME minus OBS, 2000–2024)", r"$\Delta T_{\mathrm{resid}}$ (GS months)", PALETTE["slate_blue"], r"$\Delta T_{\mathrm{resid}}$", (-3.0, 1.5), 0.0),
+        (tb_neg, cmaps["seq_agree"], 50.0, 100.0, "min", r"Model agreement on $T_{\mathrm{resid}}$ underestimation (10 ESMs)", "Models with $T_{\\mathrm{resid,ESM}} < T_{\\mathrm{resid,OBS}}$ (%)", PALETTE["teal"], "Agree\n(%)", (40, 102), 80.0),
     ]):
         sp = gridspec.GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[row_i], width_ratios=[1.0, 0.16], wspace=0.03)
-        ax_m = fig.add_subplot(sp[0, 0], projection=ccrs.Robinson())
+        ax_m = fig.add_subplot(sp[0, 0], projection=ccrs.PlateCarree())
         ax_z = fig.add_subplot(sp[0, 1])
         setup_robinson_map(ax_m, clip_antarctica=True)
         im = ax_m.pcolormesh(lon, lat, arr, transform=ccrs.PlateCarree(), cmap=cmap, vmin=vmin, vmax=vmax, shading="auto", rasterized=True, zorder=3)
         ax_m.set_title(ttl, pad=5)
         add_panel_label(ax_m, chr(97 + row_i), x=-0.06, y=1.05)
-        cb = fig.colorbar(im, ax=ax_m, orientation="horizontal", pad=0.04, fraction=0.046, shrink=0.68, aspect=34, extend=ext)
+        cb = fig.colorbar(im, ax=ax_m, orientation="horizontal", pad=0.14, fraction=0.046, shrink=0.68, aspect=34, extend=ext)
         cb.set_label(cblbl, fontsize=6.6)
         plot_zonal_profile(ax_z, lat, arr, zcol, zlbl, xlim=zlim, vline=vln, bin_deg=3.0)
         align_zonal_to_map(fig, ax_m, ax_z, pad=0.012, width=0.095)
     save_si_fig(fig, "SFig11_cmip6_tbio_spatial_bias_and_agreement")
 
     # -------------------------------------------------------------------------
-    # SFig 12: CMIP6 Permafrost/Cold-Dry Sensitivity (All vs. No-Freeze)
+    # SFig 12: CMIP6 Permafrost/Cold-Dry Sensitivity (All vs. No-Freeze) — enlarged +18%
     # -------------------------------------------------------------------------
     mod10 = cmip[cmip["scenario"] == "modern"].sort_values("source_id").reset_index(drop=True)
     y10 = np.arange(len(mod10))
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=figsize_mm(86.0), sharey=True, gridspec_kw={"wspace": 0.22})
+    plt.rcParams.update({"font.size": 8.4, "axes.labelsize": 8.8, "axes.titlesize": 9.2, "xtick.labelsize": 7.8, "ytick.labelsize": 7.8, "legend.fontsize": 7.8})
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=figsize_mm(102.0), sharey=True, gridspec_kw={"wspace": 0.24})
     for ax, c_all, c_nf, xl, ttl, lbl in (
         (ax_a, "slope_res_tau", "slope_res_tau_nofreeze", r"$b_{\mathrm{res}}$", "Resistance slope", "a"),
         (ax_b, "slope_p90_tau", "slope_p90_tau_nofreeze", r"$b_{\mathrm{P90}}$", "P90 lag slope", "b"),
@@ -101,10 +102,11 @@ def main() -> int:
             ax.scatter([r[c_all]], [i], s=34, facecolor="white", edgecolor=PALETTE["slate_blue"], lw=1.1, label="All drylands" if i == 0 else "")
             ax.scatter([r[c_nf]], [i], s=38, color=PALETTE["terracotta"], edgecolor="white", lw=0.6, label=r"$T > 0^\circ\mathrm{C}$ & $\tau \leq 24$" if i == 0 else "")
         ax.set_xlabel(xl)
-        ax.legend(loc="lower right", frameon=False, fontsize=5.6)
+        if lbl == "a":
+            ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2, frameon=False, fontsize=6.2, columnspacing=0.9, handletextpad=0.3)
         style_axes(ax, grid_axis="x")
-        ax.set_title(ttl, pad=5)
-        add_panel_label(ax, lbl, x=-0.16 if lbl == "a" else -0.06, y=1.06)
+        ax.set_title(ttl, pad=18)
+        add_panel_label(ax, lbl, x=-0.16 if lbl == "a" else -0.06, y=1.14)
     ax_a.set_yticks(y10)
     ax_a.set_yticklabels(list(mod10["source_id"]), fontsize=6.0)
     save_si_fig(fig, "SFig12_cmip6_permafrost_sensitivity")
@@ -112,20 +114,20 @@ def main() -> int:
     # -------------------------------------------------------------------------
     # SFig 13: SSP5-8.5 Compound Surge Map & 10-ESM Directional Agreement Map (stripped Fig 7a, 7c!)
     # -------------------------------------------------------------------------
-    fig = plt.figure(figsize=figsize_mm(144.0))
-    outer = gridspec.GridSpec(2, 1, hspace=0.32)
+    fig = plt.figure(figsize=figsize_mm(162.0))
+    outer = gridspec.GridSpec(2, 1, hspace=0.48, top=0.92, bottom=0.08)
     for row_i, (arr, cmap, vmin, vmax, ext, ttl, cblbl, zcol, zlbl, zlim, vln) in enumerate([
         (dcomp, cmaps["div_shift"], -20.0, 40.0, "both", "SSP5-8.5 late-century compound-drought surge (2071–2100 vs. Hist)", r"$\Delta$ Compound share (pp)", PALETTE["terracotta"], r"$\Delta$Comp", (-10, 45), 0.0),
         (agree_c, cmaps["seq_agree"], 50.0, 100.0, "min", r"10-ESM directional agreement ($C_{\mathrm{tot,2071-2100}} > C_{\mathrm{tot,Hist}}$)", "Model agreement (% of 10 ESMs)", PALETTE["slate_blue"], "Agree\n(%)", (45, 102), 80.0),
     ]):
         sp = gridspec.GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[row_i], width_ratios=[1.0, 0.16], wspace=0.03)
-        ax_m = fig.add_subplot(sp[0, 0], projection=ccrs.Robinson())
+        ax_m = fig.add_subplot(sp[0, 0], projection=ccrs.PlateCarree())
         ax_z = fig.add_subplot(sp[0, 1])
         setup_robinson_map(ax_m, clip_antarctica=True)
         im = ax_m.pcolormesh(lon, lat, arr, transform=ccrs.PlateCarree(), cmap=cmap, vmin=vmin, vmax=vmax, shading="auto", rasterized=True, zorder=3)
         ax_m.set_title(ttl, pad=5)
         add_panel_label(ax_m, chr(97 + row_i), x=-0.06, y=1.05)
-        cb = fig.colorbar(im, ax=ax_m, orientation="horizontal", pad=0.04, fraction=0.046, shrink=0.68, aspect=34, extend=ext)
+        cb = fig.colorbar(im, ax=ax_m, orientation="horizontal", pad=0.14, fraction=0.046, shrink=0.68, aspect=34, extend=ext)
         cb.set_label(cblbl, fontsize=6.6)
         plot_zonal_profile(ax_z, lat, arr, zcol, zlbl, xlim=zlim, vline=vln, bin_deg=3.0)
         align_zonal_to_map(fig, ax_m, ax_z, pad=0.012, width=0.095)
@@ -134,20 +136,20 @@ def main() -> int:
     # -------------------------------------------------------------------------
     # SFig 14: Inter-Model Spread (sigma) of OC Carbon Loss & Future delta_tau
     # -------------------------------------------------------------------------
-    fig = plt.figure(figsize=figsize_mm(144.0))
-    outer = gridspec.GridSpec(2, 1, hspace=0.32)
+    fig = plt.figure(figsize=figsize_mm(162.0))
+    outer = gridspec.GridSpec(2, 1, hspace=0.48, top=0.92, bottom=0.08)
     for row_i, (arr, cmap, vmin, vmax, ext, ttl, cblbl, zcol, zlbl, zlim, vln) in enumerate([
-        (oc_sd, cmaps["seq_lag"], 0.0, 1800.0, "max", r"Inter-model spread ($\sigma$) of OC 30-yr carbon loss (SSP5-8.5, 2071–2100)", r"Inter-model $\sigma$ ($\mathrm{g\ C\ m^{-2}}$)", PALETTE["ochre"], r"$\sigma$", (0, 2200), None),
+        (oc_sd, cmaps["seq_lag"], 0.0, 1800.0, "max", r"Inter-model spread ($\sigma$) of OC 30-yr GPP deficit (SSP5-8.5, 2071–2100)", r"Inter-model $\sigma$ ($\mathrm{g\ C\ m^{-2}}$)", PALETTE["ochre"], r"$\sigma$", (0, 2200), None),
         (dtau_f, cmaps["div_shift"], -3.0, 3.0, "both", r"Projected root-zone memory shift, $\Delta\tau_{\mathrm{root}}$ (SSP5-8.5, 2071–2100)", r"$\Delta\tau_{\mathrm{root}}$ (months)", PALETTE["teal"], r"$\Delta\tau$", (-3.0, 3.0), 0.0),
     ]):
         sp = gridspec.GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[row_i], width_ratios=[1.0, 0.16], wspace=0.03)
-        ax_m = fig.add_subplot(sp[0, 0], projection=ccrs.Robinson())
+        ax_m = fig.add_subplot(sp[0, 0], projection=ccrs.PlateCarree())
         ax_z = fig.add_subplot(sp[0, 1])
         setup_robinson_map(ax_m, clip_antarctica=True)
         im = ax_m.pcolormesh(lon, lat, arr, transform=ccrs.PlateCarree(), cmap=cmap, vmin=vmin, vmax=vmax, shading="auto", rasterized=True, zorder=3)
         ax_m.set_title(ttl, pad=5)
         add_panel_label(ax_m, chr(97 + row_i), x=-0.06, y=1.05)
-        cb = fig.colorbar(im, ax=ax_m, orientation="horizontal", pad=0.04, fraction=0.046, shrink=0.68, aspect=34, extend=ext)
+        cb = fig.colorbar(im, ax=ax_m, orientation="horizontal", pad=0.14, fraction=0.046, shrink=0.68, aspect=34, extend=ext)
         cb.set_label(cblbl, fontsize=6.6)
         plot_zonal_profile(ax_z, lat, arr, zcol, zlbl, xlim=zlim, vline=vln, bin_deg=3.0)
         align_zonal_to_map(fig, ax_m, ax_z, pad=0.012, width=0.095)
@@ -158,7 +160,7 @@ def main() -> int:
     # -------------------------------------------------------------------------
     lomo = pd.read_csv(TABLE_DIR / "phase3b3_cmip6_lomo.csv")
     hist_by = cmip[cmip["scenario"] == "historical"].set_index("source_id")
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=figsize_mm(82.0), gridspec_kw={"wspace": 0.36})
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=figsize_mm(88.0), gridspec_kw={"wspace": 0.36, "bottom": 0.18, "top": 0.88})
 
     sp_order = [
         ("ssp245", "2041-2070", "SSP245\nMid"), ("ssp245", "2071-2100", "SSP245\nLate"),
@@ -180,7 +182,7 @@ def main() -> int:
     ax_a.set_ylim(0.5, 9.2)
     ax_a.set_ylabel(r"Paired $C_{\mathrm{tot}}$ multiplier (Fut / Hist)")
     style_axes(ax_a, grid_axis="y")
-    ax_a.set_title("Paired carbon-loss amplification", pad=5)
+    ax_a.set_title("Paired GPP deficit amplification", pad=5)
     add_panel_label(ax_a, "a", x=-0.18, y=1.06)
 
     # Panel b: LOMO stability range for SSP5-8.5 & SSP2-4.5 OC C_tot
@@ -190,11 +192,13 @@ def main() -> int:
         col = PALETTE["teal"] if r["scenario"] == "ssp245" else PALETTE["terracotta"]
         ax_b.plot([r["lomo_min"], r["lomo_max"]], [i, i], color=col, lw=3.2, alpha=0.55, solid_capstyle="round")
         ax_b.scatter([r["full_mme_median"]], [i], s=50, color=col, edgecolor="white", lw=0.8, zorder=4)
-        ax_b.text(r["lomo_max"] + 1.0, i, f"{r['full_mme_median']:.1f} [{r['lomo_min']:.1f}–{r['lomo_max']:.1f}]", va="center", fontsize=5.8, color=col)
+        ax_b.text(r["lomo_max"] + 0.9, i, f"{r['full_mme_median']:.1f} [{r['lomo_min']:.1f}–{r['lomo_max']:.1f}]", va="center", fontsize=5.8, color=col)
     ax_b.set_yticks(yl)
     ax_b.set_yticklabels([f"{r['scenario'].upper()}\n{r['period']}" for _, r in l_oc.iterrows()], fontsize=5.9)
-    ax_b.set_xlim(24, 72)
-    ax_b.set_xlabel(r"LOMO range of OC $C_{\mathrm{tot}}$ (Pg C)")
+    lo_x = max(12.0, float(l_oc["lomo_min"].min()) - 4.0)
+    hi_x = float(l_oc["lomo_max"].max()) + 16.0
+    ax_b.set_xlim(lo_x, hi_x)
+    ax_b.set_xlabel(r"LOMO range of OC GPP deficit, $C_{\mathrm{tot}}$ (Pg C)")
     style_axes(ax_b, grid_axis="x")
     ax_b.set_title("Leave-one-model-out stability", pad=5)
     add_panel_label(ax_b, "b", x=-0.22, y=1.06)
@@ -221,17 +225,17 @@ def main() -> int:
 
     for i, r in dyn.iterrows():
         ax_b.plot([i, i], [r["fixed_oc_c_tot_PgC_med"], r["dynamic_oc_c_tot_PgC_med"]], color=PALETTE["terracotta"], lw=2.0, alpha=0.8)
-    ax_b.scatter(x_d, dyn["fixed_oc_c_tot_PgC_med"], s=44, facecolor="white", edgecolor=PALETTE["slate_blue"], lw=1.2, zorder=4, label="Fixed mask (conservative)")
+    ax_b.scatter(x_d, dyn["fixed_oc_c_tot_PgC_med"], s=44, facecolor="white", edgecolor=PALETTE["slate_blue"], lw=1.2, zorder=4, label="Fixed historical mask")
     ax_b.scatter(x_d, dyn["dynamic_oc_c_tot_PgC_med"], s=52, color=PALETTE["terracotta"], edgecolor="white", lw=0.7, zorder=5, label="Dynamic expanding mask")
     for i, r in dyn.iterrows():
         ax_b.text(i, r["dynamic_oc_c_tot_PgC_med"] + 2.8, f"{r['dynamic_oc_c_tot_PgC_med']:.1f}\n(+{r['delta_oc_c_tot_pct']:.0f}%)", ha="center", fontsize=5.7, fontweight="bold", color=PALETTE["burgundy"])
     ax_b.set_xticks(x_d)
     ax_b.set_xticklabels([f"{r['scenario'].upper()}\n{r['period']}" for _, r in dyn.iterrows()], fontsize=5.8)
-    ax_b.set_ylim(20, 98)
-    ax_b.set_ylabel(r"OC 30-yr carbon loss, $C_{\mathrm{tot}}$ (Pg C)")
+    ax_b.set_ylim(15, max(82, float(dyn["dynamic_oc_c_tot_PgC_med"].max()) + 14.0))
+    ax_b.set_ylabel(r"OC 30-yr GPP deficit, $C_{\mathrm{tot}}$ (Pg C)")
     ax_b.legend(loc="upper left", frameon=False, fontsize=5.9)
     style_axes(ax_b, grid_axis="y")
-    ax_b.set_title("Additional carbon loss from expansion", pad=5)
+    ax_b.set_title("Additional GPP deficit from expansion", pad=5)
     add_panel_label(ax_b, "b", x=-0.20, y=1.06)
     save_si_fig(fig, "SFig16_fixed_vs_dynamic_dryland_mask")
 
@@ -277,7 +281,7 @@ def main() -> int:
     ax_b.set_ylim(0.5, 6.2)
     ax_b.set_ylabel(r"Paired NPP $C_{\mathrm{tot}}$ multiplier")
     style_axes(ax_b, grid_axis="y")
-    ax_b.set_title("15-ESM NPP carbon amplification", pad=5)
+    ax_b.set_title("15-ESM NPP deficit amplification", pad=5)
     add_panel_label(ax_b, "b", x=-0.18, y=1.06)
     save_si_fig(fig, "SFig17_cmip6_npp15_independent_validation")
 
@@ -303,7 +307,7 @@ def main() -> int:
         ax.set_xticks([0, 1, 2])
         ax.set_xticklabels(["Hist", "Mid", "Late"], fontsize=6.0)
         if idx_r % 3 == 0:
-            ax.set_ylabel(r"OC $C_{\mathrm{tot}}$ (Pg C)", fontsize=6.4)
+            ax.set_ylabel(r"OC GPP deficit, $C_{\mathrm{tot}}$ (Pg C)", fontsize=6.2)
         if idx_r == 0:
             ax.legend(loc="upper left", frameon=False, fontsize=5.6)
         style_axes(ax, grid_axis="y")

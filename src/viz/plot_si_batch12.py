@@ -42,8 +42,8 @@ def save_si_fig(fig: plt.Figure, stem: str) -> None:
     SI_FIG_DIR.mkdir(parents=True, exist_ok=True)
     pdf_p = SI_FIG_DIR / f"{stem}.pdf"
     png_p = SI_FIG_DIR / f"{stem}.png"
-    fig.savefig(pdf_p, format="pdf", bbox_inches="tight", pad_inches=0.05)
-    fig.savefig(png_p, format="png", dpi=300, bbox_inches="tight", pad_inches=0.05)
+    fig.savefig(pdf_p, format="pdf", dpi=600, bbox_inches="tight", pad_inches=0.18)
+    fig.savefig(png_p, format="png", dpi=600, bbox_inches="tight", pad_inches=0.18)
     plt.close(fig)
     print(f"Saved: {pdf_p.name} & {png_p.name} (300 dpi)")
 
@@ -73,29 +73,29 @@ def main() -> int:
     # -------------------------------------------------------------------------
     # SFig 1: Global UNEP Dryland Domain & GLEAM root-zone tau map (stripped Fig 1a)
     # -------------------------------------------------------------------------
-    fig = plt.figure(figsize=figsize_mm(146.0))
-    outer = gridspec.GridSpec(2, 1, hspace=0.32)
+    fig = plt.figure(figsize=figsize_mm(156.0))
+    outer = gridspec.GridSpec(2, 1, hspace=0.44)
     t1 = gridspec.GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[0], width_ratios=[1.0, 0.16], wspace=0.03)
-    ax1 = fig.add_subplot(t1[0, 0], projection=ccrs.Robinson())
+    ax1 = fig.add_subplot(t1[0, 0], projection=ccrs.PlateCarree())
     ax1z = fig.add_subplot(t1[0, 1])
     tau_m = np.where(nat_dry & (g_tau > 0) & (g_tau <= 24), g_tau, np.nan)
     setup_robinson_map(ax1, clip_antarctica=True)
     im1 = ax1.pcolormesh(lon, lat, tau_m, transform=ccrs.PlateCarree(), cmap=cmaps["seq_tau"], vmin=1, vmax=14, shading="auto", rasterized=True, zorder=3)
     ax1.set_title(r"Global root-zone soil moisture memory, $\tau_{\mathrm{root}}$ (GLEAM v4.3a)", pad=5)
     add_panel_label(ax1, "a", x=-0.06, y=1.05)
-    cb1 = fig.colorbar(im1, ax=ax1, orientation="horizontal", pad=0.04, fraction=0.046, shrink=0.68, aspect=34, extend="max")
+    cb1 = fig.colorbar(im1, ax=ax1, orientation="horizontal", pad=0.14, fraction=0.046, shrink=0.68, aspect=34, extend="max")
     cb1.set_label(r"$\tau_{\mathrm{root}}$ (months)", fontsize=6.8)
     plot_zonal_profile(ax1z, lat, tau_m, PALETTE["slate_blue"], r"$\tau_{\mathrm{root}}$", xlim=(0, 13))
 
     t2 = gridspec.GridSpecFromSubplotSpec(1, 2, subplot_spec=outer[1], width_ratios=[1.0, 0.16], wspace=0.03)
-    ax2 = fig.add_subplot(t2[0, 0], projection=ccrs.Robinson())
+    ax2 = fig.add_subplot(t2[0, 0], projection=ccrs.PlateCarree())
     ax2z = fig.add_subplot(t2[0, 1])
     ai_m = np.where(np.isfinite(ai) & (ai < 0.65) & (gpp >= 150.0), ai, np.nan)
     setup_robinson_map(ax2, clip_antarctica=True)
     im2 = ax2.pcolormesh(lon, lat, ai_m, transform=ccrs.PlateCarree(), cmap=cmaps["seq_tau"], vmin=0.0, vmax=0.65, shading="auto", rasterized=True, zorder=3)
     ax2.set_title("UNEP-compatible vegetated drylands (Oudin AI < 0.65, GPP ≥ 150)", pad=5)
     add_panel_label(ax2, "b", x=-0.06, y=1.05)
-    cb2 = fig.colorbar(im2, ax=ax2, orientation="horizontal", pad=0.04, fraction=0.046, shrink=0.68, aspect=34)
+    cb2 = fig.colorbar(im2, ax=ax2, orientation="horizontal", pad=0.14, fraction=0.046, shrink=0.68, aspect=34)
     cb2.set_label("Oudin Aridity Index (P / PET)", fontsize=6.8)
     plot_zonal_profile(ax2z, lat, ai_m, PALETTE["teal"], "AI", xlim=(0, 0.65))
     align_zonal_to_map(fig, ax1, ax1z, pad=0.012, width=0.095)
@@ -131,11 +131,12 @@ def main() -> int:
     save_si_fig(fig, "SFig2_lag_decay_and_permafrost_convergence")
 
     # -------------------------------------------------------------------------
-    # SFig 3: Pure-Optical MODIS NIRv Independent Cross-Validation (1x3)
+    # SFig 3: Pure-Optical MODIS NIRv Independent Cross-Validation (1x3) — enlarged +18%
     # -------------------------------------------------------------------------
     nirv = pd.read_csv(TABLE_DIR / "phase3b1_nirv_6bins.csv")
     xn = nirv["gleam_tau_mean"].values
-    fig, (ax_a, ax_b, ax_c) = plt.subplots(1, 3, figsize=figsize_mm(74.0), gridspec_kw={"wspace": 0.62})
+    plt.rcParams.update({"font.size": 8.4, "axes.labelsize": 8.8, "axes.titlesize": 9.2, "xtick.labelsize": 7.8, "ytick.labelsize": 7.8, "legend.fontsize": 7.6})
+    fig, (ax_a, ax_b, ax_c) = plt.subplots(1, 3, figsize=figsize_mm(88.0), gridspec_kw={"wspace": 0.62})
     ax_a.plot(xn, nirv["nirv_res_mean"], "-o", color=PALETTE["slate_blue"], lw=1.6, ms=4.5)
     ax_a.set_xlabel(r"$\tau_{\mathrm{root}}$ (months)")
     ax_a.set_ylabel("MODIS NIRv resistance (z-score)")
@@ -157,7 +158,7 @@ def main() -> int:
     add_panel_label(ax_b, "b", x=-0.24, y=1.06)
 
     ax_c.fill_between(xn, 0, nirv["nirv_t_hydro"], color=PALETTE["teal"], alpha=0.72, label=r"$T_{\mathrm{hydro}}$")
-    ax_c.fill_between(xn, nirv["nirv_t_hydro"], nirv["nirv_t_hydro"] + nirv["nirv_t_bio"], color=PALETTE["muted_rose"], alpha=0.72, label=r"$T_{\mathrm{bio}}$")
+    ax_c.fill_between(xn, nirv["nirv_t_hydro"], nirv["nirv_t_hydro"] + nirv["nirv_t_bio"], color=PALETTE["muted_rose"], alpha=0.72, label=r"$T_{\mathrm{resid}}$")
     ax_c.set_xlabel(r"$\tau_{\mathrm{root}}$ (months)")
     ax_c.set_ylabel("Mean NIRv recovery (GS mo)")
     ax_c.legend(loc="upper left", frameon=False, fontsize=5.8)
@@ -173,22 +174,22 @@ def main() -> int:
     clay = np.where(nat_dry, soil["clay_pct"], np.nan)
     sand = np.where(nat_dry, soil["sand_pct"], np.nan)
     chk = pd.read_csv(TABLE_DIR / "phase3b1_soil_and_nirv_checks.csv")
-    fig = plt.figure(figsize=figsize_mm(134.0))
-    gs = gridspec.GridSpec(2, 2, height_ratios=[1.05, 1.0], wspace=0.28, hspace=0.36)
-    ax1 = fig.add_subplot(gs[0, 0], projection=ccrs.Robinson())
-    ax2 = fig.add_subplot(gs[0, 1], projection=ccrs.Robinson())
+    fig = plt.figure(figsize=figsize_mm(144.0))
+    gs = gridspec.GridSpec(2, 2, height_ratios=[1.10, 1.0], wspace=0.28, hspace=0.46)
+    ax1 = fig.add_subplot(gs[0, 0], projection=ccrs.PlateCarree())
+    ax2 = fig.add_subplot(gs[0, 1], projection=ccrs.PlateCarree())
     ax3 = fig.add_subplot(gs[1, :])
 
     setup_robinson_map(ax1, clip_antarctica=True)
     im1 = ax1.pcolormesh(lon, lat, clay, transform=ccrs.PlateCarree(), cmap=cmaps["seq_lag"], vmin=5, vmax=55, shading="auto", rasterized=True, zorder=3)
-    cb1 = fig.colorbar(im1, ax=ax1, orientation="horizontal", pad=0.05, fraction=0.052, shrink=0.82, aspect=26)
+    cb1 = fig.colorbar(im1, ax=ax1, orientation="horizontal", pad=0.14, fraction=0.052, shrink=0.82, aspect=26)
     cb1.set_label("SoilGrids clay content (%)", fontsize=6.4)
     ax1.set_title("Dryland soil clay (%)", pad=4)
     add_panel_label(ax1, "a", x=-0.06, y=1.06)
 
     setup_robinson_map(ax2, clip_antarctica=True)
     im2 = ax2.pcolormesh(lon, lat, sand, transform=ccrs.PlateCarree(), cmap=cmaps["seq_tau"], vmin=10, vmax=85, shading="auto", rasterized=True, zorder=3)
-    cb2 = fig.colorbar(im2, ax=ax2, orientation="horizontal", pad=0.05, fraction=0.052, shrink=0.82, aspect=26)
+    cb2 = fig.colorbar(im2, ax=ax2, orientation="horizontal", pad=0.14, fraction=0.052, shrink=0.82, aspect=26)
     cb2.set_label("SoilGrids sand content (%)", fontsize=6.4)
     ax2.set_title("Dryland soil sand (%)", pad=4)
     add_panel_label(ax2, "b", x=-0.06, y=1.06)
@@ -251,10 +252,11 @@ def main() -> int:
     save_si_fig(fig, "SFig5_multidimensional_sensitivity_matrix")
 
     # -------------------------------------------------------------------------
-    # SFig 6: P90 & P95 Long-Tail Event Decomposition (stripped Main Fig 2b!)
+    # SFig 6: P90 & P95 Long-Tail Event Decomposition (enlarged +18%)
     # -------------------------------------------------------------------------
     hb = pd.read_csv(TABLE_DIR / "phase2b2_hydro_bio_decomp_bins.csv")
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=figsize_mm(76.0), gridspec_kw={"wspace": 0.32})
+    plt.rcParams.update({"font.size": 8.4, "axes.labelsize": 8.8, "axes.titlesize": 9.2, "xtick.labelsize": 7.8, "ytick.labelsize": 7.8, "legend.fontsize": 7.8})
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=figsize_mm(90.0), gridspec_kw={"wspace": 0.34})
     for ax, subset, ttl, lbl in (
         (ax_a, "LongTail_P90_Events", r"P90 long-tail events ($\geq 9$ GS mo)", "a"),
         (ax_b, "LongTail_P95_Events", r"P95 extreme-tail events ($\geq 14$ GS mo)", "b"),
@@ -337,7 +339,8 @@ def main() -> int:
     X_sh = shap_d["X_sample"]
     S_p90 = shap_d["shap_p90"]
 
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=figsize_mm(92.0), gridspec_kw={"wspace": 0.44})
+    plt.rcParams.update({"font.size": 8.4, "axes.labelsize": 8.8, "axes.titlesize": 9.2, "xtick.labelsize": 7.8, "ytick.labelsize": 7.8, "legend.fontsize": 7.8})
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=figsize_mm(108.0), gridspec_kw={"wspace": 0.46})
     gbdt_9 = [
         ("Aridity index", 35.1, 35.5), ("Mean VPD", 28.7, 31.7), ("Soil sand (%)", 5.9, 9.3),
         ("GPP trend", 3.5, 5.2), (r"$\tau_{\mathrm{root}}$ (GLEAM)", 5.1, 5.1), ("Drought dur.", 8.9, 5.1),
@@ -351,9 +354,9 @@ def main() -> int:
         if "tau" in lbl:
             ax_a.axhspan(i - 0.4, i + 0.4, color="#F9EAE6", alpha=0.8, zorder=0)
     ax_a.set_yticks(yc)
-    ax_a.set_yticklabels([x[0] for x in gbdt_9], fontsize=6.1)
+    ax_a.set_yticklabels([x[0] for x in gbdt_9], fontsize=6.6)
     ax_a.set_xlabel("Relative permutation importance (%)")
-    ax_a.legend(loc="lower right", frameon=False, fontsize=5.7)
+    ax_a.legend(loc="lower right", frameon=False, fontsize=6.4)
     style_axes(ax_a, grid_axis="x")
     ax_a.set_title("GBDT + SoilGrids importance", pad=5)
     add_panel_label(ax_a, "a", x=-0.32, y=1.05)
@@ -377,13 +380,13 @@ def main() -> int:
         jit = rng.uniform(-0.24, 0.24, size=len(sv))
         sc = ax_b.scatter(sv, np.full(len(sv), row_i) + jit, c=xn_c, cmap=cmaps["div_shift"], s=4.5, alpha=0.55, edgecolors="none", rasterized=True)
     ax_b.set_yticks(np.arange(len(order_sh)))
-    ax_b.set_yticklabels([pretty.get(feat_names[i], feat_names[i]) for i in order_sh], fontsize=6.1)
+    ax_b.set_yticklabels([pretty.get(feat_names[i], feat_names[i]) for i in order_sh], fontsize=6.6)
     ax_b.set_xlim(-4.5, 5.5)
     ax_b.set_xlabel("SHAP value on P90 lag (GS months)")
     cb = fig.colorbar(sc, ax=ax_b, fraction=0.045, pad=0.03)
     cb.set_ticks([0, 1])
     cb.set_ticklabels(["Low", "High"])
-    cb.set_label("Feature value", fontsize=5.8)
+    cb.set_label("Feature value", fontsize=6.4)
     style_axes(ax_b, grid_axis="x")
     ax_b.set_title("Monte Carlo SHAP beeswarm (P90)", pad=5)
     add_panel_label(ax_b, "b", x=-0.30, y=1.05)

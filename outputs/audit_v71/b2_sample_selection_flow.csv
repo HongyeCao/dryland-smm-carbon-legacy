@@ -1,0 +1,8 @@
+step,domain_name,criterion,n_pixels,n_events,notes
+1,UNEP drylands (60S-75N),AI_oudin < 0.65,76837,,36.89% of global terrestrial area (60S-75N)
+2,UNEP vegetated drylands,AI_oudin < 0.65 & GPP >= 150,46858,,Excludes barren desert/hyper-arid cells
+3,UNEP natural-dominated drylands,+ crop_pct <= 20%,39927,288660.0,Primary natural-dominated dryland domain
+4,Valid tau > 0 & >=1 severe drought,+ tau_root > 0 & n_sev >= 1,36118,275997.0,"Full unmasked severe-drought event panel (275,997 events)"
+5,Primary regression sample (tau <= 36 mo),+ 0 < tau_root <= 36 mo & finite 5-Cov,36113,275966.0,Excludes 5 extreme-tail pixels (31 events) with tau > 36 mo; 7-Cov (+SoilGrids) = 36112
+6,R4 complete-case domain (tau <= 24 mo),+ 0 < tau_root <= 24 months,36067,275574.0,Excludes 51 pixels (423 events) vs tau > 0 (46 pixels / 392 events vs tau <= 36 mo)
+7,R3 3-GPP common-valid overlap (2000-2023),Valid GOSIF + PML_V2 + MOD17 & tau <= 24 mo,36067,,"Exact 36,067-pixel intersection matching R4 domain (46 pixels excluded vs 36,113)"
