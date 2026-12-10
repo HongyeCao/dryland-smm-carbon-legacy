@@ -3,7 +3,7 @@
 **Overall Verdict**: **ALL PASS**
 **Compiled Manuscript**: `outputs/Manuscript_for_Review.pdf` (36 pages, min raster DPI = 563.4)
 **Compiled SI**: `outputs/Supplementary_Information.pdf` (65 pages)
-**Submission Package**: `outputs/NC_submission_package.zip` (80 files, 0.56 MB)
+**Submission Package**: `outputs/NC_submission_package.zip` (81 files, 0.57 MB)
 **Overleaf Bundle**: `outputs/latex_submission_overleaf.zip` (11.60 MB)
 
 | # | Verification Item | Status | Evidence / Detail |
@@ -21,5 +21,5 @@
 | 11 | SI: SFig. 6 caption fixed (orange circle = T_total, teal bar = T_hydro, segment = T_resid) | **PASS** | SFig 6 caption corrected |
 | 12 | SI: SFig. 20 K=3 7-covariate p = 0.0612 transparently reported | **PASS** | K=3 boundary reported in both Main & SI |
 | 13 | SI: Supplementary Note 8 & STable 21 CMIP6 Manifest included | **PASS** | Note 8 & STable 21 compiled |
-| 14 | Archive: NC_submission_package.zip (README, env, RUN_ORDER, metadata, Source_Data, SHA256) | **PASS** | 80 files, 0.56 MB |
+| 14 | Archive: NC_submission_package.zip (README, env, RUN_ORDER, metadata, Source_Data, SHA256) | **PASS** | 81 files, 0.57 MB |
 | 15 | Archive: latex_submission_overleaf.zip refreshed | **PASS** | 11.60 MB |

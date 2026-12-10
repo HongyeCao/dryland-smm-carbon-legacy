@@ -160,7 +160,7 @@ def main() -> int:
     # -------------------------------------------------------------------------
     lomo = pd.read_csv(TABLE_DIR / "phase3b3_cmip6_lomo.csv")
     hist_by = cmip[cmip["scenario"] == "historical"].set_index("source_id")
-    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=figsize_mm(88.0), gridspec_kw={"wspace": 0.36, "bottom": 0.18, "top": 0.88})
+    fig, (ax_a, ax_b) = plt.subplots(1, 2, figsize=figsize_mm(92.0), gridspec_kw={"wspace": 0.36, "bottom": 0.22, "top": 0.88})
 
     sp_order = [
         ("ssp245", "2041-2070", "SSP245\nMid"), ("ssp245", "2071-2100", "SSP245\nLate"),

@@ -128,6 +128,128 @@ def build_fig4b() -> pd.DataFrame:
     return pd.DataFrame(data)
 
 
+def build_fig1c_biome_p90() -> pd.DataFrame:
+    with nc4.Dataset(DATA_DIR / "global_phase2_metrics_0p25.nc", "r") as ds:
+        ai = np.ma.filled(ds.variables["aridity_index_oudin"][:, :], np.nan).astype(np.float32)
+        gpp = np.ma.filled(ds.variables["mean_annual_gpp"][:, :], np.nan).astype(np.float32)
+        crop = np.ma.filled(ds.variables["crop_pct"][:, :], np.nan).astype(np.float32)
+        p90 = np.ma.filled(ds.variables["sev_rec_p90"][:, :], np.nan).astype(np.float32)
+        pft = np.ma.filled(ds.variables["pft_group"][:, :], 0).astype(np.int32)
+    nat_base = np.isfinite(ai) & np.isfinite(gpp) & (gpp >= 150.0) & np.isfinite(crop) & (crop <= 20.0) & np.isfinite(p90)
+    nat_dry = nat_base & (ai < 0.65)
+    strata = [
+        ("Arid Shrub", nat_base & (ai < 0.20) & (pft == 2)),
+        ("Arid Grass", nat_base & (ai < 0.20) & (pft == 4)),
+        ("Semi-arid Savanna", nat_base & (ai >= 0.20) & (ai < 0.50) & (pft == 3)),
+        ("Semi-arid Shrub", nat_base & (ai >= 0.20) & (ai < 0.50) & (pft == 2)),
+        ("Semi-arid Grass", nat_base & (ai >= 0.20) & (ai < 0.50) & (pft == 4)),
+        ("Dry sub-humid Savanna", nat_base & (ai >= 0.50) & (ai < 0.65) & (pft == 3)),
+        ("Dry sub-humid Grass", nat_base & (ai >= 0.50) & (ai < 0.65) & (pft == 4)),
+        ("Humid Natural", nat_base & (ai >= 0.65)),
+        ("Global Natural-Dominated Drylands", nat_dry),
+    ]
+    rows = []
+    for name, m in strata:
+        v = p90[m]
+        rows.append({
+            "stratum": name,
+            "n_pixels": int(v.size),
+            "p90_mean_gs_mo": float(np.mean(v)),
+            "p90_median_gs_mo": float(np.median(v)),
+            "p90_q25_gs_mo": float(np.percentile(v, 25)),
+            "p90_q75_gs_mo": float(np.percentile(v, 75)),
+            "p90_iqr_gs_mo": float(np.percentile(v, 75) - np.percentile(v, 25)),
+            "p90_p10_gs_mo": float(np.percentile(v, 10)),
+            "p90_p90_gs_mo": float(np.percentile(v, 90)),
+        })
+    return pd.DataFrame(rows)
+
+
+def build_fig5c_multidepth() -> pd.DataFrame:
+    df_d = pd.read_csv(ROOT / "outputs" / "audit_p1" / "p1_cmip6_depth_and_family_audit.csv")
+    sub = df_d[df_d["audit_section"].isin(["P1_3_Depth_Model", "P1_3_Depth_MME"])].copy()
+    cols = [
+        "audit_section", "group", "has_mrsol",
+        "t_resid_mrso", "t_resid_bias_mrso_pct",
+        "t_resid_mrsol_1m", "t_resid_bias_mrsol_1m_pct",
+        "t_resid_mrsos_10cm", "t_resid_bias_mrsos_10cm_pct",
+    ]
+    return sub[[c for c in cols if c in sub.columns]].reset_index(drop=True)
+
+
+def build_r4_reconciled() -> pd.DataFrame:
+    r4 = pd.read_csv(ROOT / "outputs" / "audit_r1_r4" / "r4_memory_ratchet_deconfounded.csv")
+    # Remove superseded B=1,000 spatial-block bootstrap rows completely
+    r4 = r4[r4["test"] != "4B_SpatialBlock_Boot1000"].copy()
+
+    # Append B=10,000 spatial-block bootstrap rows (5 deg & 2 deg)
+    b10k = pd.read_csv(ROOT / "outputs" / "audit_v6" / "p1_r4_boot10k_and_matching_cluster.csv")
+    b10k = b10k[b10k["test"].str.startswith("Boot10000")].copy()
+    extra_rows = []
+    for _, r in b10k.iterrows():
+        extra_rows.append({
+            "test": f"4B_{r['test']}",
+            "regime": r["regime"],
+            "compound_def": "Unrecovered (B=10,000)",
+            "target": "c_tot_abs_gap_gCm2" if "Abs_Gap" in r["test"] else "c_tot_rel_gap_pp",
+            "n_total": int(r["n_pairs_or_events"]),
+            "n_compound": 62505,
+            "n_isolated": 213069,
+            "n_clusters": int(r["n_clusters"]),
+            "isolated_mean": np.nan,
+            "compound_mean_raw": np.nan,
+            "effect_gCm2_or_unit": float(r["estimate"]),
+            "se_cl5": float(r["se_cluster_5deg"]),
+            "p_val": float(r["p_val_cluster"]),
+            "effect_pct_vs_iso": float(r["ci95_lo"]),
+            "max_post_smd": float(r["ci95_hi"]),
+        })
+
+    # Append prior-drought severity control rows (+19.37 / +10.70 / beta3=+1.335)
+    prev = pd.read_csv(ROOT / "outputs" / "audit_v6" / "p1_r4_prev_drought_controls.csv")
+    for _, r in prev.iterrows():
+        extra_rows.append({
+            "test": f"1B_{r['model']}",
+            "regime": r["regime"],
+            "compound_def": "Subsequent_Events_PriorDroughtCtrl",
+            "target": r["parameter"],
+            "n_total": int(r["n_events"]),
+            "n_compound": np.nan,
+            "n_isolated": np.nan,
+            "n_clusters": int(r["n_clusters"]),
+            "isolated_mean": np.nan,
+            "compound_mean_raw": np.nan,
+            "effect_gCm2_or_unit": float(r["coef"]),
+            "se_cl5": float(r["se_cl"]),
+            "p_val": float(r["p_val"]),
+            "effect_pct_vs_iso": float(r["ci95_lo"]),
+            "max_post_smd": float(r["ci95_hi"]),
+        })
+
+    # Append controlled compound-occurrence Logit rows (OR = 1.175 / 1.040)
+    occ = pd.read_csv(ROOT / "outputs" / "audit_v6" / "p1_r4_occurrence_prob_logit.csv")
+    for _, r in occ.iterrows():
+        extra_rows.append({
+            "test": f"0B_{r['analysis']}",
+            "regime": r["group_or_predictor"],
+            "compound_def": "Compound_Occurrence_Prob_or_OR",
+            "target": "compound_rate_pct_or_OR",
+            "n_total": int(r["n_events"]),
+            "n_compound": int(r["n_compound"]),
+            "n_isolated": int(r["n_events"]) - int(r["n_compound"]),
+            "n_clusters": 346,
+            "isolated_mean": np.nan,
+            "compound_mean_raw": np.nan,
+            "effect_gCm2_or_unit": float(r["rate_pct_or_OR"]),
+            "se_cl5": np.nan,
+            "p_val": float(r["p_cl5"]) if pd.notna(r["p_cl5"]) else np.nan,
+            "effect_pct_vs_iso": float(r["ci95_lo"]),
+            "max_post_smd": float(r["ci95_hi"]),
+        })
+
+    return pd.concat([r4, pd.DataFrame(extra_rows)], ignore_index=True)
+
+
 def build_fig5_and_fig6():
     all10 = pd.read_csv(TABLE_DIR / "phase3_cmip6_all10_models.csv")
     obs_all = all10[(all10["source_id"] == "OBS_GLEAM_GOSIF") & (all10["member_id"] == "all_dryland")].iloc[0]
@@ -158,21 +280,21 @@ def build_fig5_and_fig6():
 
     # Fig 5b: Bias Radar (7 metrics)
     m_specs = [
-        ("t_bio_mean", "T_resid (GS mo)"),
-        ("ratchet_hi_res_drop", "Ratchet delta_Res (z)"),
-        ("ext6_pct", "Ext6 (%)"),
-        ("p90_rec_pix_mean", "P90 recovery lag (GS mo)"),
-        ("legacy_carbon_pct", "Post-drought GPP deficit share (%)"),
-        ("t_hydro_mean", "T_hydro (GS mo)"),
-        ("tau_root_med", "tau_root median (mo)"),
+        ("t_bio_mean", "t_resid_mean", "T_resid (GS mo)"),
+        ("ratchet_hi_res_drop", "ratchet_hi_res_drop", "Ratchet delta_Res (z)"),
+        ("ext6_pct", "ext6_pct", "Ext6 (%)"),
+        ("p90_rec_pix_mean", "p90_rec_pix_mean", "P90 recovery lag (GS mo)"),
+        ("legacy_carbon_pct", "post_drought_gpp_deficit_pct", "Post-drought GPP deficit share (%)"),
+        ("t_hydro_mean", "t_hydro_mean", "T_hydro (GS mo)"),
+        ("tau_root_med", "tau_root_med", "tau_root median (mo)"),
     ]
     rows_5b = []
-    for col, label in m_specs:
+    for col, clean_col, label in m_specs:
         ov = abs(float(obs_all[col]))
         ratios = np.abs(mod[col].values) / max(ov, 1e-6)
         q25, med, q75 = np.percentile(ratios, [25, 50, 75])
         rows_5b.append({
-            "metric_col": col,
+            "metric_col": clean_col,
             "metric_label": label,
             "obs_value": float(obs_all[col]),
             "mme_median": float(np.median(mod[col].values)),
@@ -300,14 +422,52 @@ def style_sheet(ws) -> None:
 def main() -> int:
     df_5a, df_5b, df_5c, df_6a, df_6b, df_6c = build_fig5_and_fig6()
 
+    df_2c = pd.read_csv(TABLE_DIR / "phase2b2_carbon_ledger_pgc.csv").rename(
+        columns={"legacy_share_pct": "post_drought_share_pct"}
+    )
+    # Append unified pixel-median (tau_med = 5.33 mo, 0 < tau <= 24 mo, N = 275,574) High vs Low totals
+    df_2c_pix = pd.DataFrame([
+        {
+            "group_type": "MemoryRegime_PixelMedian_Primary",
+            "group": "High_Memory (>=5.33 mo)",
+            "n_events": 128665,
+            "gleam_tau_mean": 8.65,
+            "c_dur_per_event_gCm2": 62.66,
+            "c_rec_per_event_gCm2": 24.84,
+            "c_tot_per_event_gCm2": 87.50,
+            "c_dur_total_PgC": 5.65,
+            "c_rec_total_PgC": 2.24,
+            "c_tot_total_PgC": 7.89,
+            "post_drought_share_pct": 28.4,
+        },
+        {
+            "group_type": "MemoryRegime_PixelMedian_Primary",
+            "group": "Low_Memory (<5.33 mo)",
+            "n_events": 146909,
+            "gleam_tau_mean": 3.28,
+            "c_dur_per_event_gCm2": 50.09,
+            "c_rec_per_event_gCm2": 16.87,
+            "c_tot_per_event_gCm2": 66.96,
+            "c_dur_total_PgC": 5.04,
+            "c_rec_total_PgC": 1.70,
+            "c_tot_total_PgC": 6.74,
+            "post_drought_share_pct": 25.2,
+        },
+    ])
+    df_2c = pd.concat([df_2c, df_2c_pix], ignore_index=True)
+
+    df_2de = pd.read_csv(ROOT / "outputs" / "audit_v6" / "event_sample_reconciliation.csv")
+    df_2de = df_2de[df_2de["scheme"] == "UNIFIED_PixelMedian_0_24mo (Primary)"].reset_index(drop=True)
+
     sheets = [
+        ("Fig1c_BiomeP90", build_fig1c_biome_p90()),
         ("Fig2a_Tradeoff", build_fig1b()),
         ("Fig2a_TailTrap", build_fig1c()),
         ("Fig2b_LagDecomp", pd.read_csv(TABLE_DIR / "phase2b2_hydro_bio_decomp_bins.csv").rename(
-            columns={"t_bio_mean": "t_resid_mean", "t_bio_sem": "t_resid_sem"}
+            columns={"t_bio_mean": "t_resid_mean", "t_bio_sem": "t_resid_sem", "bio_share_pct": "resid_share_pct"}
         )),
-        ("Fig2c_GPPDeficitLedger", pd.read_csv(TABLE_DIR / "phase2b2_carbon_ledger_pgc.csv")),
-        ("Fig2de_Ratchet", pd.read_csv(TABLE_DIR / "phase2b2_compound_ratchet.csv")),
+        ("Fig2c_GPPDeficitLedger", df_2c),
+        ("Fig2de_Ratchet", df_2de),
         ("Fig3a_AI_PFT_Matrix", pd.read_csv(TABLE_DIR / "phase2b1_gleam_aridity_pft_stratification.csv")),
         ("Fig3b_RegionalRisk", pd.read_csv(TABLE_DIR / "phase3b2_regional_obs_summary.csv").rename(
             columns={"t_bio_mean": "t_resid_mean", "legacy_carbon_pct": "post_drought_gpp_deficit_pct"}
@@ -315,18 +475,19 @@ def main() -> int:
         ("Fig4b_EtQuartiles_KDE", build_fig4b()),
         ("Fig4cd_SEM_Paths", pd.read_csv(TABLE_DIR / "phase2b3_sem_path_effects.csv")),
         ("Fig5b_CMIP6_Tresid", df_5a),
+        ("Fig5c_MultiDepthBias", build_fig5c_multidepth()),
         ("Fig5d_BiasProfile", df_5b),
         ("Fig5e_SlopeDiag", df_5c),
         ("Fig6k_CompoundSurge", df_6a),
         ("Fig6j_OC_GPPDeficit", df_6b),
         ("Fig6k_OC_P90", df_6c),
         ("Fig6k_RegionalCMIP6", pd.read_csv(TABLE_DIR / "phase3b3_regional_cmip6_summary.csv").rename(
-            columns={"t_bio_med": "t_resid_med"}
+            columns={"t_bio_med": "t_resid_med", "t_bio_iqr": "t_resid_iqr"}
         )),
         ("R1_PureMet_TwoPart", pd.read_csv(ROOT / "outputs" / "audit_r1_r4" / "r1_pure_met_drought_twopart.csv")),
         ("R2_GLDAS_Stratified", pd.read_csv(ROOT / "outputs" / "audit_r1_r4" / "r2_gldas_rootmoist_stratified_validation.csv")),
         ("R3_MultiGPP_FireFree", pd.read_csv(ROOT / "outputs" / "audit_r1_r4" / "r3_multi_gpp_and_firefree_carbon_ledger.csv")),
-        ("R4_Ratchet_Deconf", pd.read_csv(ROOT / "outputs" / "audit_r1_r4" / "r4_memory_ratchet_deconfounded.csv")),
+        ("R4_Ratchet_Deconf", build_r4_reconciled()),
     ]
 
     wb = openpyxl.Workbook()
